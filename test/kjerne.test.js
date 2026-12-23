@@ -242,3 +242,14 @@ test('ROBEK: status følger den innsendte listen, og uten liste vises ingenting'
   assert.equal(robekStatus(liste, '3332').registrert, false);
   assert.equal(robekStatus(null, '3332'), null);
 });
+
+import { lovoppfyllelse } from '../src/bygg.js';
+
+test('lovoppfyllelse: finnes på tidligere kommunenummer, med plassering og median', () => {
+  const k = (total, a) => ({ total, forventet: 0.8, sektorer: { A: { indeks: a, dekning: 1, verdier: [a, null] } } });
+  const liste = { aar: 2020, kilde: {}, sektorer: [{ id: 'A', navn: 'Arkiv', indikatorer: [{ navn: 'x', kilde: 'y' }, { navn: 'z', kilde: 'y' }] }], kommuner: { '3045': k(0.7, 0.5), '0301': k(0.9, 1), '1101': k(0.8, 0) } };
+  const l = lovoppfyllelse(liste, ['3332', '3045', '0621']);
+  assert.deepEqual([l.total, l.rang, l.antall, l.median], [0.7, 3, 3, 0.8]);
+  assert.deepEqual([l.sektorer[0].indeks, l.sektorer[0].median, l.sektorer[0].indikatorer[1].verdi], [0.5, 0.5, null]);
+  assert.equal(lovoppfyllelse(liste, ['9999']), null);
+});

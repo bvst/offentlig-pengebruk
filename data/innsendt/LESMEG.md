@@ -46,3 +46,9 @@ statusen som sier hva som faktisk er avgjort.
 
 Listen over kommuner i ROBEK, skrevet av fra regjeringen.no. Oppdater `kommuner` og `oppdatert`
 når departementet endrer registeret. `hjemmel` er bokstavene i kommuneloven § 28-1 første ledd.
+
+## Lovoppfyllelse: `lovoppfyllelse.json`
+
+Trukket ut av regnearket til Menons rapport «Ståa i norske kommuner» (arket «Data»): totalindeks,
+forventet indeks, og indeks og indikatorverdier per område for alle kommuner. Gjelder 2020 og
+kommunenumrene fra 2020. Engangsuttrekk; rapporten oppdateres ikke.

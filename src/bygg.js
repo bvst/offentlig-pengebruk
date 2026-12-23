@@ -41,6 +41,23 @@ export function robekStatus(liste, knr) {
   return { oppdatert: liste.oppdatert, kilde: liste.kilde ?? null, registrert: !!k, hjemmel: k?.hjemmel ?? [] };
 }
 
+/**
+ * Menons kartlegging av lovoppfyllelse for én kommune, med plassering og median blant alle kommunene.
+ * Kartleggingen bruker kommunenumrene fra 2020, så tidligere numre prøves også.
+ */
+export function lovoppfyllelse(liste, koder) {
+  const kode = koder.find((k) => liste?.kommuner?.[k]);
+  if (!kode) return null;
+  const k = liste.kommuner[kode], alle = Object.values(liste.kommuner);
+  const median = (v) => { const s = v.filter((x) => x != null).sort((a, b) => a - b); return s.length ? +((s[Math.floor((s.length - 1) / 2)] + s[Math.ceil((s.length - 1) / 2)]) / 2).toFixed(3) : null; };
+  return {
+    aar: liste.aar, kilde: liste.kilde, total: k.total, forventet: k.forventet, median: median(alle.map((x) => x.total)),
+    rang: k.total == null ? null : 1 + alle.filter((x) => x.total > k.total).length, antall: alle.filter((x) => x.total != null).length,
+    sektorer: liste.sektorer.map((s) => ({ id: s.id, navn: s.navn, indeks: k.sektorer[s.id]?.indeks ?? null, dekning: k.sektorer[s.id]?.dekning ?? null, median: median(alle.map((x) => x.sektorer[s.id]?.indeks)),
+      indikatorer: s.indikatorer.map((i, n) => ({ ...i, verdi: k.sektorer[s.id]?.verdier[n] ?? null })) })),
+  };
+}
+
 export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   const rot = demo ? 'data/demo' : 'data';
   const raa = path.join(rot, 'raa');
@@ -51,6 +68,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   const data = { generert: new Date().toISOString(), demo, kategorier: KATEGORIER, statuser: STATUSER, kommuner: [], folkevalgte: [], selskaper: {}, kontrakter: [], kommunaleSelskaper: [], saker: [], indikatorer: [], habilitetsvurderinger: [], sakstreff: [] };
   const fulleSelskaper = [];
   const robek = await lesJson(path.join(rot, 'innsendt', 'robek.json'), null);
+  const lov = await lesJson(path.join(rot, 'innsendt', 'lovoppfyllelse.json'), null);
   for (const knr of knrListe) {
     const kommune = await lesJson(path.join(raa, knr, 'kommune.json'));
     if (!kommune) continue;
@@ -67,7 +85,8 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     const naer = await lesJson(path.join(raa, knr, 'naerstaaende.json'), { personer: {} });
     for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; p.naerstaaende = naer.personer[p.id] ?? []; }
     Object.assign(data.selskaper, roller.selskaper);
-    data.kommuner.push({ ...kommune, okonomi: await lesJson(path.join(raa, knr, 'okonomi.json'), null), robek: robekStatus(robek, knr), hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], protokoller: { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] }, harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
+    const okonomi = await lesJson(path.join(raa, knr, 'okonomi.json'), null);
+    data.kommuner.push({ ...kommune, okonomi, robek: robekStatus(robek, knr), lovoppfyllelse: lovoppfyllelse(lov, [knr, ...(okonomi?.koder ?? [])]), hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], protokoller: { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] }, harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
     data.folkevalgte.push(...folkevalgte);
     data.kontrakter.push(...kontrakter.kontrakter);
     data.saker.push(...kofa.saker.map((s) => ({
@@ -96,13 +115,17 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   return data;
 }
 
-/** Bytter bare ut økonomitallene og ROBEK-statusen i en ferdig bygget datafil, uten at de øvrige rådataene trenger å ligge lokalt. */
+/** Bytter bare ut økonomitallene, ROBEK-statusen og lovoppfyllelsen i en ferdig bygget datafil, uten at de øvrige rådataene trenger å ligge lokalt. */
 export async function oppdaterOkonomi({ fil = 'site/data/data.json', raa = 'data/raa' } = {}) {
   const data = await lesJson(fil);
   if (!data) throw new Error(`Fant ikke ${fil}. Kjør «npm run bygg» først.`);
   if (data.demo) throw new Error(`${fil} inneholder demodata. Kjør «npm run bygg» først.`);
-  const robek = await lesJson('data/innsendt/robek.json', null);
-  for (const k of data.kommuner) Object.assign(k, { okonomi: await lesJson(path.join(raa, k.knr, 'okonomi.json'), k.okonomi ?? null), robek: robekStatus(robek, k.knr) ?? k.robek ?? null });
+  const robek = await lesJson('data/innsendt/robek.json', null), lov = await lesJson('data/innsendt/lovoppfyllelse.json', null);
+  for (const k of data.kommuner) {
+    k.okonomi = await lesJson(path.join(raa, k.knr, 'okonomi.json'), k.okonomi ?? null);
+    k.robek = robekStatus(robek, k.knr) ?? k.robek ?? null;
+    k.lovoppfyllelse = lovoppfyllelse(lov, [k.knr, ...(k.okonomi?.koder ?? [])]) ?? k.lovoppfyllelse ?? null;
+  }
   await writeFile(fil, JSON.stringify(data));
   return data;
 }
