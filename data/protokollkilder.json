@@ -11,5 +11,10 @@
   "4633": { "type": "elements", "base": "https://prod02.elementscloud.no/publikum", "tenant": "944041036_prod-944041036" },
   "5043": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "974766183" },
   "5052": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "944484574_PROD-944484574" },
+  "4224": { "type": "opengov", "base": "https://opengov.360online.com", "sti": "/Meetings/aseral", "periode": "2023 - 2027" },
+  "5033": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "864983472" },
+  "5044": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "864982212" },
+  "5614": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "963063237" },
+  "5636": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "839953062" },
   "_om": "Hvor kommunene publiserer møteprotokoller. Elements Publikum (JSON) og 360 opengov (HTML). Protokoller for kontrollutvalg ligger andre steder og er ikke med."
 }

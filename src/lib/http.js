@@ -37,9 +37,10 @@ export async function hent(url, { method = 'GET', body, headers = {}, forsok = 4
   throw new Error(`Klarte ikke hente ${url}: ${feil?.message}`);
 }
 
+// Elements Publikum skiller kommunene med headeren «Tenant» på samme adresse, så den må være med i cachenøkkelen.
 /** Henter tekst med diskcache. Returnerer null ved 404 når tillat404 er satt. */
 export async function hentTekst(url, opts = {}, maksAlderTimer = 24 * 7) {
-  const nokkel = createHash('sha1').update(`${opts.method ?? 'GET'} ${url} ${opts.body ?? ''}`).digest('hex');
+  const nokkel = createHash('sha1').update(`${opts.method ?? 'GET'} ${url} ${opts.body ?? ''}${opts.headers?.Tenant ? ` tenant=${opts.headers.Tenant}` : ''}`).digest('hex');
   const fil = path.join(CACHE, 'http', nokkel.slice(0, 2), nokkel);
   try {
     const { t, v } = JSON.parse(await readFile(fil, 'utf8'));
