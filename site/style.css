@@ -1,0 +1,74 @@
+:root {
+  --papir: #f5f3ee; --flate: #fffdf9; --blekk: #171a1f; --dempet: #5b616b; --strek: #d9d4c8;
+  --aksent: #1c4470; --hoy: #a32a1a; --hoy-bg: #f8e4df; --middels: #7d5600; --middels-bg: #f6ebcd;
+  --uavklart: #4d5560; --uavklart-bg: #e6e6e2; --ok: #1f6b46; --ok-bg: #dcefe3;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papir: #121417; --flate: #1a1d22; --blekk: #e9e6df; --dempet: #9aa1ab; --strek: #30353d;
+    --aksent: #8db8ea; --hoy: #ff9c8a; --hoy-bg: #45201a; --middels: #f0c869; --middels-bg: #3d3113;
+    --uavklart: #b7bec8; --uavklart-bg: #2c3138; --ok: #7fd3a6; --ok-bg: #173526;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--papir); color: var(--blekk); font: 16px/1.55 var(--sans); }
+.ramme { max-width: 68rem; margin: 0 auto; padding: 0 1.25rem; }
+a { color: var(--aksent); text-underline-offset: 2px; }
+.hopp { position: absolute; left: -999px; }
+.hopp:focus { left: 1rem; top: 1rem; background: var(--flate); padding: .5rem; z-index: 5; }
+.demo { background: var(--middels-bg); color: var(--middels); text-align: center; padding: .45rem 1rem; font-weight: 600; font-size: .92rem; }
+.topp { border-bottom: 3px double var(--strek); background: var(--flate); padding-top: 1.4rem; }
+.merke { font: 700 2rem/1.1 var(--serif); color: var(--blekk); text-decoration: none; letter-spacing: -.01em; }
+.under { margin: .2rem 0 1rem; color: var(--dempet); }
+.verktoy { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; }
+.verktoy label { display: grid; gap: .2rem; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--dempet); }
+.verktoy .sok { flex: 1 1 16rem; }
+select, input[type=search] { font: inherit; text-transform: none; letter-spacing: 0; color: var(--blekk); background: var(--papir); border: 1px solid var(--strek); border-radius: 4px; padding: .5rem .6rem; min-width: 0; width: 100%; }
+select:focus-visible, input:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--aksent); outline-offset: 2px; }
+nav { display: flex; gap: .25rem; margin-top: 1rem; overflow-x: auto; }
+nav a { padding: .6rem .8rem; text-decoration: none; color: var(--dempet); border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 600; font-size: .95rem; }
+nav a[aria-current] { color: var(--blekk); border-color: var(--aksent); }
+nav .ant { font-weight: 400; font-variant-numeric: tabular-nums; margin-left: .25rem; }
+main.ramme { padding-top: 1.75rem; padding-bottom: 3rem; outline: none; }
+h1 { font: 700 1.7rem/1.2 var(--serif); margin: 0 0 .4rem; }
+h2 { font: 700 1.25rem/1.25 var(--serif); margin: 2.2rem 0 .7rem; }
+h3 { font-size: 1.02rem; margin: 0 0 .35rem; line-height: 1.35; }
+.ingress { color: var(--dempet); max-width: 46rem; margin: 0 0 1.25rem; }
+.tall { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0; border: 1px solid var(--strek); background: var(--flate); border-radius: 6px; overflow: hidden; }
+.tall a { padding: 1rem 1.1rem; text-decoration: none; color: inherit; border-right: 1px solid var(--strek); margin-right: -1px; border-bottom: 1px solid var(--strek); margin-bottom: -1px; }
+.tall a:hover { background: var(--papir); }
+.tall b { display: block; font: 700 2rem/1 var(--serif); font-variant-numeric: tabular-nums; }
+.tall span { color: var(--dempet); font-size: .9rem; }
+.merknad { border-left: 4px solid var(--aksent); background: var(--flate); padding: .8rem 1rem; margin: 0 0 1.25rem; max-width: 50rem; }
+.merknad p { margin: 0; }
+.liste { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; }
+.kort { background: var(--flate); border: 1px solid var(--strek); border-radius: 6px; padding: 1rem 1.15rem; }
+.kort p { margin: .35rem 0; }
+.kort .meta { color: var(--dempet); font-size: .88rem; }
+.kort .spm { font-style: italic; }
+.kort ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+.kort.hoy { border-left: 4px solid var(--hoy); }
+.kort.middels { border-left: 4px solid var(--middels); }
+.kort.uavklart { border-left: 4px dashed var(--uavklart); }
+.brikke { display: inline-block; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .12rem .5rem; border-radius: 3px; margin-right: .35rem; vertical-align: middle; background: var(--uavklart-bg); color: var(--uavklart); }
+.brikke.hoy, .brikke.gebyr, .brikke.brudd { background: var(--hoy-bg); color: var(--hoy); }
+.brikke.middels { background: var(--middels-bg); color: var(--middels); }
+.brikke.ikke_brudd { background: var(--ok-bg); color: var(--ok); }
+.tabell { overflow-x: auto; background: var(--flate); border: 1px solid var(--strek); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: .94rem; }
+th, td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid var(--strek); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: .76rem; text-transform: uppercase; letter-spacing: .05em; color: var(--dempet); white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.filter { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
+.filter button { font: inherit; font-size: .88rem; padding: .3rem .7rem; border-radius: 99px; border: 1px solid var(--strek); background: var(--flate); color: var(--blekk); cursor: pointer; }
+.filter button[aria-pressed=true] { background: var(--blekk); color: var(--papir); border-color: var(--blekk); }
+.tom { color: var(--dempet); padding: 1.5rem; text-align: center; border: 1px dashed var(--strek); border-radius: 6px; }
+.prosa { max-width: 44rem; }
+.prosa li { margin-bottom: .4rem; }
+.bunn { border-top: 1px solid var(--strek); padding-top: 1rem; padding-bottom: 2rem; color: var(--dempet); font-size: .88rem; }
+.bunn p { margin: .3rem 0; }
+dl.fakta { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0 0 1rem; }
+dl.fakta dt { color: var(--dempet); } dl.fakta dd { margin: 0; }

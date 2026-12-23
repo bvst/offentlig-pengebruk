@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offentlig pengebruk – innsyn i roller, kontrakter og saker</title>
+<meta name="description" content="Kobler folkevalgtes registrerte roller mot kommunale kontrakter, og samler dokumenterte saker om inhabilitet, korrupsjon og grov uaktsomhet.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="hopp" href="#innhold">Hopp til innhold</a>
+<div id="demo" class="demo" hidden>Demodata: kommunen, personene og selskapene på denne siden er oppdiktet.</div>
+<header class="topp">
+  <div class="ramme">
+    <a class="merke" href="#/oversikt">Offentlig pengebruk</a>
+    <p class="under">Roller, kontrakter og dokumenterte saker i kommunene</p>
+    <div class="verktoy">
+      <label>Kommune <select id="kommune"></select></label>
+      <label class="sok">Søk <input id="sok" type="search" placeholder="Person, selskap, kontrakt eller sak" autocomplete="off"></label>
+    </div>
+    <nav id="nav" aria-label="Hovedmeny"></nav>
+  </div>
+</header>
+<main id="innhold" class="ramme" tabindex="-1"><p>Laster …</p></main>
+<footer class="ramme bunn">
+  <p id="oppdatert"></p>
+  <p>Kilder: Brønnøysundregistrene (NLOD), Doffin og Klagenemndssekretariatet. En indikator er ikke en påstand om lovbrudd. <a href="#/metode">Les om metode, feilkilder og tilsvar</a>.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
