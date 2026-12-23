@@ -40,11 +40,11 @@ export function tolkKunngjoring(html) {
 const ROLLETYPER = /styre|daglig leder|nyregistrering|innehaver|forretningsadresse/i;
 
 /** Henter og sammenstiller historikken for én enhet: rolleperioder og adresser. */
-export async function hentHistorikk(orgnr, slettedato = null) {
-  const liste = tolkListe(await hentTekst(`${BASE}/hent_nr.jsp?orgnr=${orgnr}`, { koding: 'latin1', takt: 400 }, 24 * 7) ?? '');
+export async function hentHistorikk(orgnr, slettedato = null, takt = 400) {
+  const liste = tolkListe(await hentTekst(`${BASE}/hent_nr.jsp?orgnr=${orgnr}`, { koding: 'latin1', takt }, slettedato ? 24 * 365 : 24 * 7) ?? '');
   const hendelser = [];
   for (const k of liste.filter((k) => ROLLETYPER.test(k.type)).slice(0, 40)) {
-    const html = await hentTekst(`${k.url}&sokeverdi=${orgnr}&spraak=nb`, { koding: 'latin1', takt: 400 }, 24 * 365);
+    const html = await hentTekst(`${k.url}&sokeverdi=${orgnr}&spraak=nb`, { koding: 'latin1', takt }, 24 * 365);
     if (html) hendelser.push({ ...k, ...tolkKunngjoring(html) });
   }
   hendelser.sort((a, b) => a.dato.localeCompare(b.dato));
@@ -74,14 +74,25 @@ export function perioder(hendelser, slutt = null) {
 
 /** Selskaper i kommunen som er kunngjort oppløst eller slettet siden år 2000 (org.nr., navn og dato). */
 export async function finnSlettedeIKommune(knr) {
-  const idag = new Date().toLocaleDateString('nb-NO', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const html = avkod(await hentTekst(`${BASE}/kombisok.jsp?datoFra=01.01.2000&datoTil=${idag}&id_region=0&id_fylke=0&id_kommune=${knr}&id_niva1=3&id_bransje1=0`, { koding: 'latin1', takt: 400 }, 24 * 7) ?? '');
+  const no = (d) => d.toLocaleDateString('nb-NO', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const ut = new Map();
-  for (const m of html.matchAll(/<td><p>([^<]+?)\s*<\/p><\/td>\s*<td>[^<]*<\/td>\s*<td nowrap>\s*([\d ]{9,12})[\s\S]{0,700}?<p>(\d\d\.\d\d\.\d{4})<\/p>[\s\S]{0,400}?hent_en\.jsp[^>]*>\s*([^<]+)/g)) {
-    const orgnr = m[2].replace(/\D/g, '');
-    const e = ut.get(orgnr) ?? { orgnr, navn: m[1].trim(), slettet: null };
-    if (/sletting/i.test(m[4]) && (!e.slettet || isoDato(m[3]) > e.slettet)) e.slettet = isoDato(m[3]);
-    ut.set(orgnr, e);
+  // Søket gir høyst 5000 treff, så store kommuner hentes år for år.
+  const hentPeriode = async (fra, til, ferskt) => {
+    const html = avkod(await hentTekst(`${BASE}/kombisok.jsp?datoFra=${fra}&datoTil=${til}&id_region=0&id_fylke=0&id_kommune=${knr}&id_niva1=3&id_bransje1=0`, { koding: 'latin1', takt: 400 }, ferskt ? 24 * 7 : 24 * 365) ?? '');
+    if (/overstiger\s+5000/i.test(html)) return false;
+    for (const m of html.matchAll(/<td><p>([^<]+?)\s*<\/p><\/td>\s*<td>[^<]*<\/td>\s*<td nowrap>\s*([\d ]{9,12})[\s\S]{0,700}?<p>(\d\d\.\d\d\.\d{4})<\/p>[\s\S]{0,400}?hent_en\.jsp[^>]*>\s*([^<]+)/g)) {
+      const orgnr = m[2].replace(/\D/g, '');
+      const e = ut.get(orgnr) ?? { orgnr, navn: m[1].trim(), slettet: null };
+      if (/sletting/i.test(m[4]) && (!e.slettet || isoDato(m[3]) > e.slettet)) e.slettet = isoDato(m[3]);
+      ut.set(orgnr, e);
+    }
+    return true;
+  };
+  const iaar = new Date().getFullYear();
+  if (!(await hentPeriode('01.01.2000', no(new Date()), true))) {
+    for (let aar = 2000; aar <= iaar; aar++) {
+      if (!(await hentPeriode(`01.01.${aar}`, aar === iaar ? no(new Date()) : `31.12.${aar}`, aar === iaar))) throw new Error(`Over 5000 slettinger i ${knr} i ${aar}; søket må deles finere.`);
+    }
   }
   return [...ut.values()];
 }

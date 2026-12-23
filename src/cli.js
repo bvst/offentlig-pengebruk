@@ -7,7 +7,7 @@ import { hentKontrakter } from './kilder/doffin.js';
 import { hentSaker } from './kilder/kofa.js';
 import { finnSlettedeIKommune, hentHistorikk } from './kilder/kunngjoringer.js';
 import { finnEierskap, finnFiler } from './kilder/aksjonaerer.js';
-import { navnForenlig } from './lib/navn.js';
+import { navnForenlig, normaliser } from './lib/navn.js';
 import { lesCsv } from './lib/csv.js';
 import { personerISelskap } from './selskaper.js';
 
@@ -86,22 +86,33 @@ async function hent() {
       }
       // Slettede selskaper i kommunen: roller hentes fra kunngjøringene (valgfritt, tar tid i store kommuner).
       if (flagg('slettede', false) === true && styrende.length) {
-        const slettede = (await finnSlettedeIKommune(knr)).filter((x) => !orgnre.includes(x.orgnr));
-        logg(`Henter historikk for ${slettede.length} oppløste/slettede selskaper i kommunen …`);
-        let n = 0;
-        for (const x of slettede) {
-          const h = await hentHistorikk(x.orgnr, x.slettet);
-          for (const r of h.roller) {
-            if (!['DAGL', 'LEDE', 'MEDL', 'INNH'].includes(r.rollekode)) continue;
-            const d = r.navn.trim().split(/\s+/), reg = { fornavn: d.slice(0, -1).join(' '), etternavn: d.at(-1) };
-            for (const p of styrende) {
-              if (!navnForenlig(p, reg)) continue;
-              (p.andreRoller ??= []).push({ orgnr: x.orgnr, rolle: { DAGL: 'Daglig leder', LEDE: 'Styrets leder', MEDL: 'Styremedlem', INNH: 'Innehaver' }[r.rollekode], rollekode: r.rollekode, sistEndret: r.fra, til: r.til, identitet: 'svak', registrertNavn: r.navn });
-              selskaper[x.orgnr] = { orgnr: x.orgnr, navn: x.navn, slettedato: x.slettet, slettetSelskap: true, adresse: h.adresser.at(-1)?.adresse ?? null, kommunenummer: knr };
-              n++;
+        // Aksjeselskaper hentes alltid. Andre foretak (enkeltpersonforetak o.l.) bærer normalt innehaverens navn,
+        // og hentes bare når navnet inneholder etternavnet til en av personene.
+        const etternavn = new Set(styrende.map((p) => normaliser(p.etternavn).split(' ').at(-1)));
+        const alle = (await finnSlettedeIKommune(knr)).filter((x) => !orgnre.includes(x.orgnr));
+        const slettede = alle.filter((x) => { const ord = normaliser(x.navn).split(' '); return ord.includes('as') || ord.includes('asa') || ord.some((o) => etternavn.has(o)); });
+        logg(`Henter historikk for ${slettede.length} av ${alle.length} oppløste/slettede selskaper i kommunen …`);
+        let n = 0, neste = 0;
+        const arbeid = async () => {
+          while (neste < slettede.length) {
+            const x = slettede[neste++];
+            if (neste % 500 === 0) logg(`  ${neste} av ${slettede.length}`);
+            let h;
+            try { h = await hentHistorikk(x.orgnr, x.slettet ?? '9999', 250); } catch (e) { logg(`  hopper over ${x.orgnr}: ${e.message}`); continue; }
+            for (const r of h.roller) {
+              if (!['DAGL', 'LEDE', 'MEDL', 'INNH'].includes(r.rollekode)) continue;
+              if (r.til === '9999') r.til = null;
+              const d = r.navn.trim().split(/\s+/), reg = { fornavn: d.slice(0, -1).join(' '), etternavn: d.at(-1) };
+              for (const p of styrende) {
+                if (!navnForenlig(p, reg)) continue;
+                (p.andreRoller ??= []).push({ orgnr: x.orgnr, rolle: { DAGL: 'Daglig leder', LEDE: 'Styrets leder', MEDL: 'Styremedlem', INNH: 'Innehaver' }[r.rollekode], rollekode: r.rollekode, sistEndret: r.fra, til: r.til, identitet: 'svak', registrertNavn: r.navn });
+                selskaper[x.orgnr] = { orgnr: x.orgnr, navn: x.navn, slettedato: x.slettet, slettetSelskap: true, adresse: h.adresser.at(-1)?.adresse ?? null, kommunenummer: knr };
+                n++;
+              }
             }
           }
-        }
+        };
+        await Promise.all([arbeid(), arbeid(), arbeid()]);
         logg(`  ${n} roller i slettede selskaper funnet for personer fra kommunale selskaper`);
       }
 
