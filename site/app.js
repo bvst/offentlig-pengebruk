@@ -61,15 +61,15 @@ function protokollFunn(i) {
     <p class="liten">Maskinelt søk i ${f.antallLest} protokoller${f.fra ? ` siden ${dato(f.fra)}` : ''}. Saker der virksomheten ikke er nevnt ved navn, fanges ikke opp. <a href="#/moter">Alle funn fra møteprotokollene</a></p></div>`;
 }
 // Hvem som eier et kommunalt eid selskap. Uten dokumentasjon sies det rett ut at eierandelen ikke er kjent.
-const andel = (n) => `${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
+const eierPst = (n) => `${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
 function eierskap(x) {
-  if (x.eierandel > 0) return { kort: `Kommunen eier ${andel(x.eierandel)}`, kjent: true };
+  if (x.eierandel > 0) return { kort: `Kommunen eier ${eierPst(x.eierandel)}`, kjent: true };
   if (x.eier) return { kort: `Eies av ${x.eier}`, kjent: true };
   return { kort: 'Eierandel ikke dokumentert', kjent: false };
 }
 function eierVisning(x, stor = false) {
   const e = eierskap(x), kilde = x.kildeUrl && !data.demo ? ` <span class="liten">(${lenke(x.kildeUrl, 'kilde')})</span>` : '';
-  if (x.eierandel > 0) return `<div class="eier${stor ? ' stor' : ''}"><strong>${andel(x.eierandel)}</strong><span class="eierbar" role="img" aria-label="Kommunen eier ${andel(x.eierandel)}"><span style="width:${x.eierandel}%"></span></span><span class="liten">${stor ? 'eies direkte av kommunen' : 'kommunen'}</span>${x.eier ? `<span class="liten eiernote">${esc(x.eier[0].toUpperCase() + x.eier.slice(1))}</span>` : ''}${kilde}</div>`;
+  if (x.eierandel > 0) return `<div class="eier${stor ? ' stor' : ''}"><strong>${eierPst(x.eierandel)}</strong><span class="eierbar" role="img" aria-label="Kommunen eier ${eierPst(x.eierandel)}"><span style="width:${x.eierandel}%"></span></span><span class="liten">${stor ? 'eies direkte av kommunen' : 'kommunen'}</span>${x.eier ? `<span class="liten eiernote">${esc(x.eier[0].toUpperCase() + x.eier.slice(1))}</span>` : ''}${kilde}</div>`;
   return `<div class="eier${stor ? ' stor' : ''}">${e.kjent ? `<span><span class="brikke">Indirekte / annen eier</span><br>${esc(e.kort)}</span>${kilde}` : `<span class="brikke">Ikke dokumentert</span>${stor ? '<span class="liten">Enhetsregisteret fører selskapet som kommunalt eid, men sier ikke hvem som eier eller hvor mye.</span>' : ''}`}</div>`;
 }
 // Personen en indikator gjelder: navn slik det vises, og nøkkelen til noden i Forbindelser.
@@ -286,7 +286,7 @@ function lagNett() {
   const leverandor = new Map();
   for (const c of iKommune(data.kontrakter)) for (const v of c.vinnere) if (v.orgnr) leverandor.set(v.orgnr, (leverandor.get(v.orgnr) ?? 0) + 1);
   const foretak = (orgnr) => node('o:' + orgnr, { type: kommunale.has(orgnr) ? 'kommunalt' : leverandor.has(orgnr) ? 'leverandor' : 'annet', orgnr, navn: selskap(orgnr).navn ?? iKommune(data.kommunaleSelskaper).find((x) => x.orgnr === orgnr)?.navn ?? orgnr, eier: kommunale.has(orgnr) ? eierskap(iKommune(data.kommunaleSelskaper).find((x) => x.orgnr === orgnr)).kort : null });
-  for (const x of iKommune(data.kommunaleSelskaper)) { foretak(x.orgnr); kant('k', 'o:' + x.orgnr, x.eierandel > 0 ? `eier ${andel(x.eierandel)}` : 'kommunalt eid'); }
+  for (const x of iKommune(data.kommunaleSelskaper)) { foretak(x.orgnr); kant('k', 'o:' + x.orgnr, x.eierandel > 0 ? `eier ${eierPst(x.eierandel)}` : 'kommunalt eid'); }
   for (const p of iKommune(data.folkevalgte)) {
     const id = nokkel(p.navn);
     node(id, { type: 'folkevalgt', navn: p.navn, personId: p.id });
