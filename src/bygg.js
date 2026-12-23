@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { lesCsv } from './lib/csv.js';
 import { normaliser } from './lib/navn.js';
-import { lagIndikatorer, lagProtokollindikatorer } from './indikatorer.js';
+import { kobleProtokoller, lagIndikatorer, lagProtokollindikatorer } from './indikatorer.js';
 import { lagSelskapsindikatorer } from './selskaper.js';
 import { KATEGORIER, STATUSER, lesSaker } from './saker.js';
 
@@ -109,6 +109,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   })).sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
   const rang = { hoy: 0, middels: 1, uavklart: 2 };
   data.indikatorer = [...lagIndikatorer(data), ...lagProtokollindikatorer(data), ...lagSelskapsindikatorer({ kommunaleSelskaper: fulleSelskaper, selskaper: data.selskaper })].sort((a, b) => rang[a.alvor] - rang[b.alvor]);
+  kobleProtokoller(data);
 
   await mkdir(path.dirname(ut), { recursive: true });
   await writeFile(ut, JSON.stringify(data));
@@ -126,6 +127,28 @@ export async function oppdaterOkonomi({ fil = 'site/data/data.json', raa = 'data
     k.robek = robekStatus(robek, k.knr) ?? k.robek ?? null;
     k.lovoppfyllelse = lovoppfyllelse(lov, [k.knr, ...(k.okonomi?.koder ?? [])]) ?? k.lovoppfyllelse ?? null;
   }
+  await writeFile(fil, JSON.stringify(data));
+  return data;
+}
+
+/**
+ * Bytter ut det som kommer fra møteprotokollene i en ferdig bygget datafil (for kommuner der protokoller.json ligger lokalt),
+ * og kobler leverandørindikatorene til protokollsakene på nytt. De øvrige rådataene trenger ikke å ligge lokalt.
+ */
+export async function oppdaterProtokoller({ fil = 'site/data/data.json', raa = 'data/raa' } = {}) {
+  const data = await lesJson(fil);
+  if (!data) throw new Error(`Fant ikke ${fil}. Kjør «npm run bygg» først.`);
+  if (data.demo) throw new Error(`${fil} inneholder demodata. Kjør «npm run bygg» først.`);
+  for (const k of data.kommuner) {
+    const prot = await lesJson(path.join(raa, k.knr, 'protokoller.json'), null);
+    if (!prot) continue;
+    data.habilitetsvurderinger = [...(data.habilitetsvurderinger ?? []).filter((v) => v.knr !== k.knr), ...prot.vurderinger.map((v) => ({ ...v, knr: k.knr }))];
+    data.sakstreff = [...(data.sakstreff ?? []).filter((v) => v.knr !== k.knr), ...prot.sakstreff.map((v) => ({ ...v, knr: k.knr }))];
+    k.protokoller = { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] };
+  }
+  const rang = { hoy: 0, middels: 1, uavklart: 2 };
+  data.indikatorer = [...data.indikatorer.filter((i) => i.type !== 'SAK_UTEN_HABILITETSVURDERING'), ...lagProtokollindikatorer(data)].sort((a, b) => rang[a.alvor] - rang[b.alvor]);
+  kobleProtokoller(data);
   await writeFile(fil, JSON.stringify(data));
   return data;
 }

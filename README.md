@@ -85,6 +85,13 @@ data/demo/       oppdiktede demodata
 Løsningen henter ut protokollerte habilitetsvurderinger og saker som nevner en virksomhet der en
 folkevalgt har rolle. Dette er tekstsøk i PDF-er og må alltid kontrolleres mot protokollen.
 
+Indikatorer om leverandører (rolle, eierskap eller mulig nærstående hos en virksomhet med kontrakt) blir
+koblet til protokollene: kortet viser sakene som nevner virksomheten, om den folkevalgte står som møtt,
+hva som er protokollert om habilitet – også for andre folkevalgte – og hvor nær i tid saken ligger
+kunngjøringen av kontrakten. Søket bruker både navnet i Enhetsregisteret og navnet leverandøren har i
+kunngjøringen. `npm run hent -- --kommune 3332 --bare-protokoller` leser bare protokollene på nytt (roller
+og kontrakter tas fra den byggede datafilen), og `npm run bygg -- --bare-protokoller` legger resultatet inn.
+
 Medlemmer av utvalg som ikke sitter i kommunestyret, ligger i
 `data/innsendt/<knr>/utvalgsmedlemmer.csv` (samme kolonner som `folkevalgte.csv`). De er hentet fra
 innsynsløsningenes medlemslister, med fødselsår fra kandidatlistene for 2023 der navnet er entydig.

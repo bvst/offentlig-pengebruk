@@ -44,6 +44,22 @@ function habilitetsliste(liste, felt) {
 }
 const tom = (tekst) => `<p class="tom">${esc(tekst)}</p>`;
 
+// Det møteprotokollene viser om virksomheten i en leverandørindikator: sakene, frammøtet og protokollert habilitet.
+function protokollSak(s, navn) {
+  const om = s.habilitet ? `${navn}: ${(PROTUTFALL[s.habilitet] ?? s.habilitet).toLowerCase()}` : s.motte === true ? `${navn} står som møtt, ingen habilitetsvurdering protokollert` : s.motte === false ? `${navn} står ikke som møtt` : '';
+  const tid = s.dagerFraKontrakt === undefined ? '' : s.dagerFraKontrakt === 0 ? 'samme dag som kontrakten ble kunngjort' : `${Math.abs(s.dagerFraKontrakt)} dag${Math.abs(s.dagerFraKontrakt) === 1 ? '' : 'er'} ${s.dagerFraKontrakt < 0 ? 'før' : 'etter'} kontrakten ble kunngjort`;
+  return `<li>${dato(s.dato)} · ${esc(s.utvalg)}, sak ${esc(s.sak ?? '–')}: ${lenke(s.url, s.tittel || 'protokoll')}${tid ? ` <span class="brikke">${esc(tid)}</span>` : ''}
+    ${om ? `<br><span class="meta">${esc(om)}</span>` : ''}
+    ${s.vurdering ? `<br><span class="meta">Habilitet i protokollen: «${esc(s.vurdering.tekst)}»</span>` : s.relevant || !s.omtale ? '' : `<br><span class="meta">«… ${esc(s.omtale)} …»</span>`}</li>`;
+}
+function protokollFunn(i) {
+  const f = i.protokoll; if (!f) return '';
+  const navn = person(i.personId)?.navn ?? 'Den folkevalgte', rel = f.saker.filter((s) => s.relevant), rest = f.saker.filter((s) => !s.relevant);
+  return `<div class="protfunn"><h4>I møteprotokollene</h4><p>${esc(f.oppsummering)}</p>
+    ${rel.length ? `<ul>${rel.map((s) => protokollSak(s, navn)).join('')}</ul>` : ''}
+    ${rest.length ? `<details><summary>${rel.length ? 'Andre saker' : 'Saker'} der virksomheten bare er omtalt (${rest.length})</summary><ul>${rest.map((s) => protokollSak(s, navn)).join('')}</ul></details>` : ''}
+    <p class="liten">Maskinelt søk i ${f.antallLest} protokoller${f.fra ? ` siden ${dato(f.fra)}` : ''}. Saker der virksomheten ikke er nevnt ved navn, fanges ikke opp. <a href="#/moter">Alle funn fra møteprotokollene</a></p></div>`;
+}
 function indikatorKort(i) {
   const kontr = data.kontrakter.filter((k) => i.kontraktIder.includes(k.id));
   const lenker = [
@@ -57,6 +73,7 @@ function indikatorKort(i) {
     <p>${esc(i.forklaring)}</p>
     <p class="spm">Spørsmål å stille: ${esc(i.sporsmaal)}</p>
     ${kontr.length ? `<ul>${kontr.map((k) => `<li>${lenke(k.url, k.tittel)} <span class="meta">(${dato(k.dato)}${k.verdi ? ', ' + kr(k.verdi) : ''})</span></li>`).join('')}</ul>` : ''}
+    ${protokollFunn(i)}
     <p class="meta">${i.synligFra ? `Synlig i åpne registre siden ${dato(i.synligFra)} · ` : ''}${lenker}</p>
   </li>`;
 }
@@ -474,7 +491,7 @@ visninger.moter = () => {
   if (!k.protokoller?.antall) return `<h1>Møter</h1>${tom('Møteprotokollene er ikke lest for denne kommunen ennå.')}`;
   return `<h1>Møter</h1>
   <p class="ingress">${k.protokoller.antall} møteprotokoller siden ${dato(k.protokoller.fra)} er lest maskinelt. Her står det som er protokollert om habilitet, og saker som nevner en virksomhet der en folkevalgt har en rolle som gjør vedkommende inhabil når virksomheten er part.</p>
-  ${(() => { const u = s.filter((t) => t.tilStede && !t.habilitet && t.gjelderVirksomheten);
+  ${(() => { const u = s.filter((t) => t.tilStede && !t.habilitet && t.gjelderVirksomheten && !t.tilknytning);
     return `<h2>Møtte i sak om virksomhet de har rolle i, uten protokollert habilitetsvurdering (${u.length})</h2>
     ${u.length ? `<div class="tabell"><table><thead><tr><th>Dato</th><th>Møte og sak</th><th>Folkevalgt</th><th>Virksomhet</th><th>Holdepunkt</th></tr></thead><tbody>${u.map((t) => sakstreffRad(t, true)).join('')}</tbody></table></div>
     <p class="liten">Her burde habiliteten trolig vært vurdert: saken ser ut til å gjelde virksomheten, den folkevalgte står som møtt, og protokollen sier ingenting om habilitet for vedkommende. Det er et maskinelt treff. Les protokollen før du konkluderer.</p>` : tom('Ingen slike saker funnet i protokollene som er lest.')}`; })()}

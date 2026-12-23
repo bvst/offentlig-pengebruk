@@ -208,6 +208,51 @@ test('møteprotokoll: saker, habilitetsvurderinger og sak om virksomhet uten vur
   assert.deepEqual([ind[0].type, ind[0].alvor, ind[0].personId], ['SAK_UTEN_HABILITETSVURDERING', 'middels', 'ola']);
 });
 
+import { kobleProtokoller } from '../src/indikatorer.js';
+
+test('leverandørindikator kobles til møteprotokollene: navnet fra kunngjøringen, frammøte, andres inhabilitet og avstand til kontrakten', () => {
+  const tekst = `Møteprotokoll
+Følgende medlemmer møtte:
+Kari Eksempel       Medlem   H
+
+PS 4/26 Samarbeidsavtale om næringsarbeid
+Kari Eksempel, H, ba om å få sin habilitet vurdert da hun er ansatt i Eksempelvik Næringsutvikling.
+Ordfører Ola Testmann fremmet forslag om at Kari Eksempel er inhabil. Kari Eksempel, H, ble erklært inhabil jfr. fvl. § 6.
+Vedtak: Avtalen med Eksempelvik Næringsutvikling godkjennes.
+
+PS 5/26 Budsjett
+Det ble vist til et innspill fra Eksempelvik Næringsutvikling.
+Vedtak: Budsjettet vedtas.
+`;
+  const folkevalgte = [
+    // Varamedlem er ikke en rolle som alene gir inhabilitet, men selskapet er leverandør og skal likevel søkes opp.
+    { id: 'ola', knr: '9999', navn: 'Ola Testmann', fornavn: 'Ola', etternavn: 'Testmann', roller: [{ orgnr: '000000802', rolle: 'Varamedlem', rollekode: 'VARA', identitet: 'sterk' }] },
+    { id: 'kari', knr: '9999', navn: 'Kari Eksempel', fornavn: 'Kari', etternavn: 'Eksempel', roller: [] },
+  ];
+  const selskaper = { '000000802': { navn: 'EKSEMPELVIK UTVIKLING AS' } };
+  const kontrakter = [{ id: 'k1', knr: '9999', dato: '2026-03-06', vinnere: [{ navn: 'Eksempelvik Næringsutvikling', orgnr: '000000802', orgnrKilde: 'kunngjoring' }] }];
+  const protokoller = [{ id: 'm1', utvalg: 'Kommunestyret', dato: '2026-03-01', url: 'https://eksempel.invalid/p.pdf', tekst }];
+  // Uten kontraktene finnes ingenting: registernavnet står ikke i protokollen, og rollen er ikke ledende.
+  assert.equal(analyser({ protokoller, folkevalgte, selskaper }).sakstreff.length, 0);
+  const r = analyser({ protokoller, folkevalgte, selskaper, kontrakter });
+  assert.deepEqual(r.sakstreff.map((t) => [t.personId, t.sak, t.tilStede, t.gjelderVirksomheten, t.tilknytning]), [['ola', '4/26', false, true, 'annen'], ['ola', '5/26', false, false, 'annen']]);
+  assert.equal(lagProtokollindikatorer({ folkevalgte, sakstreff: r.sakstreff }).length, 0);
+  // Den som fremmer forslaget om inhabilitet, er ikke selv vurdert.
+  assert.deepEqual(r.vurderinger[0].personer, [{ id: 'kari', utfall: 'inhabil' }]);
+  const data = { folkevalgte, selskaper, kontrakter, kommuner: [{ knr: '9999', protokoller: { antall: 1, fra: '2026-01-01' } }],
+    sakstreff: r.sakstreff.map((t) => ({ ...t, knr: '9999' })), habilitetsvurderinger: r.vurderinger.map((v) => ({ ...v, knr: '9999' })),
+    indikatorer: [{ id: 'i1', knr: '9999', type: 'ROLLE_HOS_LEVERANDOR', personId: 'ola', orgnr: '000000802', kontraktIder: ['k1'] }, { id: 'i2', knr: '9999', type: 'EGET_FORETAK', orgnr: '000000802', kontraktIder: [] }] };
+  kobleProtokoller(data);
+  const f = data.indikatorer[0].protokoll;
+  assert.equal(data.indikatorer[1].protokoll, undefined); // bare leverandørindikatorer
+  assert.deepEqual(f.saker.map((s) => [s.sak, s.relevant, s.motte, s.dagerFraKontrakt]), [['4/26', true, false, -5], ['5/26', false, false, undefined]]);
+  assert.match(f.saker[0].vurdering.tekst, /Kari Eksempel, H, ble erklært inhabil/);
+  assert.match(f.oppsummering, /nevnt i 2 saker.*1 gjelder trolig virksomheten.*Ola Testmann står ikke som møtt i saken.*I saken er habiliteten til andre folkevalgte protokollert/);
+  // Kommuner der protokollene ikke er lest, får ikke feltet.
+  data.kommuner[0].protokoller.antall = 0; kobleProtokoller(data);
+  assert.equal(data.indikatorer[0].protokoll, undefined);
+});
+
 import { kodekjede, tolkJsonStat } from '../src/kilder/ssb.js';
 
 test('SSB: kommunenummer følges bakover gjennom omnummerering, men ikke gjennom sammenslåing', () => {
