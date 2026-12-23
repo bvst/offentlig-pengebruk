@@ -15,10 +15,10 @@ async function takt(url, ms = 200) {
   if (neste > naa) await vent(neste - naa);
 }
 
-export async function hent(url, { method = 'GET', body, headers = {}, forsok = 4, tillat404 = false, tidsavbrudd = 60_000 } = {}) {
+export async function hent(url, { method = 'GET', body, headers = {}, forsok = 4, tillat404 = false, tidsavbrudd = 60_000, takt: taktMs } = {}) {
   let feil;
   for (let i = 0; i < forsok; i++) {
-    await takt(url);
+    await takt(url, taktMs);
     try {
       const res = await fetch(url, {
         method, body, headers: { 'user-agent': UA, accept: 'application/json, text/html;q=0.8', ...headers },
@@ -46,7 +46,7 @@ export async function hentTekst(url, opts = {}, maksAlderTimer = 24 * 7) {
     if (Date.now() - t < maksAlderTimer * 3600_000) return v;
   } catch { /* ikke i cache */ }
   const res = await hent(url, opts);
-  const v = res ? await res.text() : null;
+  const v = !res ? null : opts.koding ? new TextDecoder(opts.koding).decode(await res.arrayBuffer()) : await res.text();
   await mkdir(path.dirname(fil), { recursive: true });
   await writeFile(fil, JSON.stringify({ t: Date.now(), v }));
   return v;

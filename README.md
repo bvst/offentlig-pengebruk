@@ -4,7 +4,10 @@ Innsynsløsning som viser mulige interessekonflikter og dokumenterte regelbrudd 
 
 1. **Indikatorer:** kobler folkevalgtes registrerte roller (Brønnøysund) mot selskaper som har
    vunnet kunngjorte kontrakter med kommunen (Doffin).
-2. **Dokumenterte saker:** KOFA-avgjørelser hentes automatisk. Dommer, lovlighetskontroller og
+2. **Kommunalt eide selskaper:** henter styre og ledelse over tid fra Brønnøysunds kunngjøringer og
+   flagger personer med eget foretak på selskapets adresse eller i nærliggende bransje, og samme
+   etternavn i ledelse og styre. Hver indikator er datert, slik at den kan etterprøves mot kjente saker.
+3. **Dokumenterte saker:** KOFA-avgjørelser hentes automatisk. Dommer, lovlighetskontroller og
    revisjonsrapporter registreres manuelt, alltid med kilde.
 
 Pilotkommuner: Sigdal (3332), Lillestrøm (3205) og Rælingen (3224).
@@ -29,7 +32,10 @@ Se `data/innsendt/LESMEG.md`.
 
 - `data/innsendt/<knr>/folkevalgte.csv` – liste over folkevalgte. KS' styrevervregister ble lagt
   ned i 2025, og det finnes ingen nasjonal åpen liste, så denne må lages per kommune. Uten listen
-  vises kontrakter og saker, men ingen roller eller indikatorer.
+  vises kontrakter og saker, men ingen roller for folkevalgte. Valgdirektoratet publiserer
+  kandidatlister med fødselsår for 2023 på valg.no, som kan brukes som kilde.
+- `data/innsendt/<knr>/selskaper.csv` – kommunalt eide selskaper som ikke finnes automatisk, for
+  eksempel slettede selskaper (`orgnr;navn;eierandel;kilde`).
 - `data/innsendt/saker/*.json` – dokumenterte saker. Byggingen stopper hvis en sak mangler kilde.
 
 ## Prinsipper
@@ -40,7 +46,9 @@ Se `data/innsendt/LESMEG.md`.
 
 ## Kjente begrensninger
 
-- Aksjeeierskap uten rolle og nærståendes interesser fanges ikke opp.
+- Aksjeeierskap uten rolle og nærståendes interesser fanges ikke opp. Aksjeselskaper regnes bare som
+  «eget foretak» når personen er både daglig leder og styreleder, eller selskapet bærer etternavnet.
+- Kunngjøringer har navn uten fødselsdato. Slike personer kobles på navn og kommune, og merkes som ubekreftet.
 - Doffin viser bare kunngjorte anskaffelser, ikke faktiske utbetalinger eller kjøp under terskelverdi.
 - KOFA-saker finnes ved tekstsøk på kommunenavnet; saker der sammendraget ikke nevner kommunen, kan mangle.
 - Om en folkevalgt faktisk fratrådte i en sak, står bare i møteprotokollene.
@@ -48,7 +56,8 @@ Se `data/innsendt/LESMEG.md`.
 ## Oppbygging
 
 ```
-src/kilder/      brreg.js, doffin.js, kofa.js – innhenting
+src/kilder/      brreg.js, doffin.js, kofa.js, kunngjoringer.js – innhenting
+src/selskaper.js    indikatorer for kommunalt eide selskaper
 src/indikatorer.js  koblingslogikk
 src/saker.js     validering av manuelt registrerte saker
 src/bygg.js      setter sammen site/data/data.json

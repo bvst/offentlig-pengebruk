@@ -1,0 +1,124 @@
+{
+ "hentet": "2026-12-01T06:00:00.000Z",
+ "selskaper": [
+  {
+   "knr": "9999",
+   "orgnr": "000000301",
+   "navn": "Eksempelvik Vann og Avløp AS (fiktiv)",
+   "orgform": "Aksjeselskap",
+   "naering": "Bygging av vann- og kloakkanlegg",
+   "adresse": "Eksempelveien 12",
+   "slettedato": null,
+   "eierandel": "60 %",
+   "kildeUrl": null,
+   "historikk": {
+    "adresser": [
+     {
+      "fra": "2004-03-01",
+      "adresse": "Eksempelveien 12"
+     }
+    ],
+    "roller": []
+   },
+   "naaRoller": [],
+   "personer": [
+    {
+     "id": "sp-000000301-arne-prøvesen",
+     "navn": "Arne Prøvesen",
+     "fornavn": "Arne",
+     "etternavn": "Prøvesen",
+     "fodselsdato": null,
+     "perioder": [
+      {
+       "rollekode": "DAGL",
+       "fra": "2003-05-10",
+       "til": null,
+       "url": null
+      }
+     ],
+     "andreRoller": [
+      {
+       "orgnr": "000000401",
+       "rolle": "Innehaver",
+       "rollekode": "INNH",
+       "sistEndret": "2004-02-01",
+       "identitet": "svak"
+      }
+     ]
+    },
+    {
+     "id": "sp-000000301-gerd-prøvesen",
+     "navn": "Gerd Prøvesen",
+     "fornavn": "Gerd",
+     "etternavn": "Prøvesen",
+     "fodselsdato": null,
+     "perioder": [
+      {
+       "rollekode": "MEDL",
+       "fra": "2012-06-20",
+       "til": "2021-08-15",
+       "url": null
+      }
+     ],
+     "andreRoller": []
+    },
+    {
+     "id": "sp-000000301-jonas-tenkt",
+     "navn": "Jonas Tenkt",
+     "fornavn": "Jonas",
+     "etternavn": "Tenkt",
+     "fodselsdato": null,
+     "perioder": [
+      {
+       "rollekode": "LEDE",
+       "fra": "2012-06-20",
+       "til": "2021-08-15",
+       "url": null
+      }
+     ],
+     "andreRoller": [
+      {
+       "orgnr": "000000402",
+       "rolle": "Styrets leder",
+       "rollekode": "LEDE",
+       "sistEndret": "2015-09-01",
+       "identitet": "svak"
+      }
+     ]
+    },
+    {
+     "id": "sp-000000301-kari-eksempel",
+     "navn": "Kari Eksempel",
+     "fornavn": "Kari",
+     "etternavn": "Eksempel",
+     "fodselsdato": null,
+     "perioder": [
+      {
+       "rollekode": "LEDE",
+       "fra": "2021-08-15",
+       "til": null,
+       "url": null
+      }
+     ],
+     "andreRoller": []
+    },
+    {
+     "id": "sp-000000301-lars-mønster",
+     "navn": "Lars Mønster",
+     "fornavn": "Lars",
+     "etternavn": "Mønster",
+     "fodselsdato": null,
+     "perioder": [
+      {
+       "rollekode": "MEDL",
+       "fra": "2021-08-15",
+       "til": null,
+       "url": null
+      }
+     ],
+     "andreRoller": []
+    }
+   ]
+  }
+ ]
+}

@@ -75,6 +75,7 @@ export function behandleEnhet(enhet, personer, treff) {
           sistEndret: gruppe.sistEndret ?? null,
           identitet: id,
           registrertNavn: `${reg.fornavn} ${reg.etternavn}`.trim(),
+          registrertFodselsaar: String(reg.fodselsdato ?? '').slice(0, 4) || null,
         });
       }
     }
@@ -85,12 +86,20 @@ export function behandleEnhet(enhet, personer, treff) {
 export async function hentEnhet(orgnr) {
   const e = await hentJson(`${API}/enheter/${orgnr}`, { tillat404: true }, 24 * 30);
   if (!e || !e.navn) return { orgnr, navn: null, slettet: true };
+  return tilInfo(e);
+}
+
+function tilInfo(e) {
   return {
-    orgnr,
+    orgnr: e.organisasjonsnummer,
     navn: e.navn,
     orgform: e.organisasjonsform?.beskrivelse ?? null,
     orgformKode: e.organisasjonsform?.kode ?? null,
     naering: e.naeringskode1?.beskrivelse ?? null,
+    naeringskode: e.naeringskode1?.kode ?? null,
+    sektorkode: e.institusjonellSektorkode?.kode ?? null,
+    adresse: (e.forretningsadresse?.adresse ?? []).filter((l) => !/^(c\/o|v\/)/i.test(l)).at(-1) ?? null,
+    slettedato: e.slettedato ?? null,
     kommune: e.forretningsadresse?.kommune ?? e.postadresse?.kommune ?? null,
     kommunenummer: e.forretningsadresse?.kommunenummer ?? null,
     konkurs: !!e.konkurs,
@@ -107,4 +116,40 @@ export async function finnOrgnrForNavn(navn) {
   const d = await hentJson(`${API}/enheter?navn=${encodeURIComponent(navn)}&size=20`, { tillat404: true }, 24 * 30).catch(() => null);
   const like = (d?._embedded?.enheter ?? []).filter((e) => normaliser(e.navn) === normaliser(navn));
   return like.length === 1 ? like[0].organisasjonsnummer : null;
+}
+
+/** Kommunalt eide selskaper registrert i kommunen (institusjonell sektorkode 1510 og 1520). */
+export async function finnKommunaleSelskaper(knr) {
+  const ut = [];
+  for (const sektor of ['1520', '1510']) {
+    const d = await hentJson(`${API}/enheter?kommunenummer=${knr}&institusjonellSektorkode=${sektor}&size=200`, {}, 24);
+    ut.push(...(d?._embedded?.enheter ?? []).map((e) => e.organisasjonsnummer));
+  }
+  return ut;
+}
+
+/** Dagens personroller i én enhet, med fødselsdato (gir sikker kobling videre). */
+export async function hentRollerForEnhet(orgnr) {
+  const d = await hentJson(`${API}/enheter/${orgnr}/roller`, { tillat404: true }, 24).catch(() => null);
+  const ut = [];
+  for (const g of d?.rollegrupper ?? []) {
+    for (const r of g.roller ?? []) {
+      if (!r.person || r.avregistrert || r.fratraadt) continue;
+      ut.push({ fornavn: [r.person.navn?.fornavn, r.person.navn?.mellomnavn].filter(Boolean).join(' '), etternavn: r.person.navn?.etternavn, fodselsdato: r.person.fodselsdato ?? null, rolle: r.type?.beskrivelse, rollekode: r.type?.kode, fra: g.sistEndret ?? null });
+    }
+  }
+  return ut;
+}
+
+/** Alle private foretak i kommunen, hentet i store bolker (unngår ett oppslag per treff). */
+export async function hentForetakIKommune(knr, former = ['ENK', 'AS', 'ANS', 'DA', 'KS', 'NUF']) {
+  const ut = new Map();
+  for (const form of former) {
+    for (let side = 0; side < 10; side++) {
+      const d = await hentJson(`${API}/enheter?kommunenummer=${knr}&organisasjonsform=${form}&size=1000&page=${side}`, {}, 24 * 7);
+      for (const e of d?._embedded?.enheter ?? []) ut.set(e.organisasjonsnummer, tilInfo(e));
+      if (side + 1 >= (d?.page?.totalPages ?? 0)) break;
+    }
+  }
+  return ut;
 }
