@@ -13,12 +13,13 @@ Innsynsløsning som viser mulige interessekonflikter og dokumenterte regelbrudd 
    lånegjeld, investeringer og utgifter per tjenesteområde, sammenlignet med landet og KOSTRA-gruppen.
 5. **Lovpålagte oppgaver:** Menons kartlegging av hvor godt kommunene oppfylte et utvalg lovkrav i 2020.
 
-Kommuner som er lagt inn: pilotene Sigdal (3332), Lillestrøm (3205) og Rælingen (3224), og de tretti minste
+Kommuner som er lagt inn: pilotene Sigdal (3332), Lillestrøm (3205) og Rælingen (3224), og de førti minste
 kommunene etter folketall: Utsira (1151), Modalen (4629), Røyrvik (5043), Træna (1835), Røst (1856),
 Vevelstad (1816), Fedje (4633), Kvitsøy (1144), Leka (5052), Værøy (1857), Solund (4636), Tydal (5033),
 Namsskogan (5044), Loppa (5614), Berlevåg (5630), Nesseby (5636), Åseral (4224), Bokn (1145), Osen (5020),
 Moskenes (1874), Eidfjord (4619), Hasvik (5616), Lavangen (5518), Gamvik (5626), Beiarn (1839), Bykle (4222),
-Gratangen (5516), Dyrøy (5528), Måsøy (5618) og Flatanger (5049). Nye kommuner legges inn fra de minste og oppover, se «Legge inn en ny kommune».
+Gratangen (5516), Dyrøy (5528), Måsøy (5618), Flatanger (5049), Ulvik (4620), Flå (3320), Kvænangen (5546), Rødøy (1836), Bygland (4220),
+Vega (1815), Valle (4221), Høylandet (5046), Flakstad (1859) og Lebesby (5624). Nye kommuner legges inn fra de minste og oppover, se «Legge inn en ny kommune».
 
 ## Bruk
 
@@ -98,6 +99,25 @@ Kjente hull i kommune nummer 21–30 (desember 2026):
 - Lavangen: Stine-Marie F Pettersen står som fast medlem selv om to sto foran henne i vararekken.
 - Fødselsår bygger på navnebytte for Raymond Sæther Sjursen (Hasvik, «Limstrand» ved valget) og
   Marte Stabell-Brochmann (Måsøy, «Stabell» ved valget).
+
+Kjente hull i kommune nummer 31–40 (desember 2026):
+
+- Møteprotokollene er ikke med for Ulvik, Kvænangen, Flakstad og Lebesby (ACOS Innsyn). Flakstad og
+  Lebesby er heller ikke kontrollert mot en frammøteliste; Kvænangen er kontrollert mot frammøtet
+  17.12.2026 i innsynsløsningen, og Ulvik mot protokollen 21.10.2026.
+- Flå er ikke kontrollert mot en frammøteliste, bare mot kommunens side og medlemslisten i Elements.
+- Parti er ført som «Uavhengig» der kommunen gjør det: fire i Vega (valgt for Industri- og
+  Næringspartiet), tre i Ulvik (Høyre, fra oktober 2026), to i Valle (ordføreren, valgt for
+  Senterpartiet, og én valgt for Arbeiderpartiet) og én i Lebesby (Arbeiderpartiet).
+- Partibytter: Kjell Rune Heia (Bygland) og Ronald Jenssen (Kvænangen) ble valgt for Høyre, men er
+  ført under Fremskrittspartiet slik kommunene gjør nå.
+- Rødøy: Henriette B. Blix er ført som varaordfører etter protokollen 15.12.2026. Kommunens nettside
+  oppgir fortsatt Sara Jørgine Lorentzen.
+- Ulvik: Stig Yngve Røkenes er ført som varaordfører etter valget 18.10.2023 (sak 078/23).
+  Medlemslisten merker ikke vervet.
+- Høylandet: «Jon Arne Grongstad» hos kommunen er regnet som «John Arne Grongstad» i valglistene.
+- Fødselsår bygger på navnebytte for Ingvild Breien Vambheim (Ulvik, «Sygnestveit» ved valget) og
+  Trude H. Risvik Fredriksen (Rødøy, «Trude Helen Pedersen» ved valget).
 
 ## Prinsipper
 
