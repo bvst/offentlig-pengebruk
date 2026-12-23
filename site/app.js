@@ -23,6 +23,23 @@ const treff = (...felt) => !st.q || felt.join(' ').toLowerCase().includes(st.q.t
 const selskap = (orgnr) => data.selskaper[orgnr] ?? { orgnr, navn: null };
 const brreg = (orgnr, navn) => (data.demo || !orgnr ? esc(navn) : lenke(`https://virksomhet.brreg.no/nb/oppslag/enheter/${orgnr}`, navn));
 const person = (id) => data.folkevalgte.find((p) => p.id === id);
+const HJEMMEL = { INNH: 'innehaver, og dermed selv part (fvl. § 6 første ledd a)', DAGL: 'daglig leder (fvl. § 6 første ledd e)', LEDE: 'styreleder (fvl. § 6 første ledd e)', NEST: 'nestleder i styret (fvl. § 6 første ledd e)', MEDL: 'styremedlem (fvl. § 6 første ledd e)' };
+function habilitet(p) {
+  const kontrakterMed = (orgnr) => data.kontrakter.filter((k) => k.knr === p.knr && (p.tidligere ? k.oppdragsgiver === `${p.tidligereKommune} kommune` : !k.oppdragsgiver) && k.vinnere.some((v) => v.orgnr === orgnr));
+  const per = new Map();
+  const legg = (orgnr, navn, x) => { if (!per.has(orgnr)) per.set(orgnr, { orgnr, navn, lov: [], vurderes: [], ubekreftet: [], kontrakter: kontrakterMed(orgnr) }); const e = per.get(orgnr); e[x.gruppe].push(x.tekst); };
+  for (const r of p.roller ?? []) {
+    const s = selskap(r.orgnr);
+    if (s.slettet || s.slettedato) continue;
+    legg(r.orgnr, s.navn ?? r.orgnr, r.identitet !== 'sterk' ? { gruppe: 'ubekreftet', tekst: r.rolle.toLowerCase() } : HJEMMEL[r.rollekode] ? { gruppe: 'lov', tekst: HJEMMEL[r.rollekode] } : { gruppe: 'vurderes', tekst: r.rolle.toLowerCase() });
+  }
+  for (const e of p.eierskap ?? []) legg(e.orgnr, e.selskap, { gruppe: e.identitet === 'sterk' ? 'vurderes' : 'ubekreftet', tekst: `eier ${e.andel == null ? '' : (e.andel * 100).toFixed(1).replace('.', ',') + ' %'}${e.via ? ' gjennom ' + e.via.navn : ''}`.trim() });
+  const alle = [...per.values()].sort((a, b) => b.kontrakter.length - a.kontrakter.length || String(a.navn).localeCompare(String(b.navn), 'nb'));
+  return { lov: alle.filter((e) => e.lov.length), vurderes: alle.filter((e) => !e.lov.length && e.vurderes.length), ubekreftet: alle.filter((e) => !e.lov.length && !e.vurderes.length) };
+}
+function habilitetsliste(liste, felt) {
+  return `<ul class="liste">${liste.map((e) => `<li class="kort"><strong>${brreg(e.orgnr, e.navn)}</strong> <span class="meta">– ${esc(e[felt].join('; '))}</span>${e.kontrakter.length ? `<br><span class="brikke">${e.kontrakter.length} kunngjort${e.kontrakter.length > 1 ? 'e' : ''} kontrakt${e.kontrakter.length > 1 ? 'er' : ''} med kommunen</span> ${e.kontrakter.map((k) => `${lenke(k.url, k.tittel)} (${dato(k.dato)})`).join(', ')}` : ''}</li>`).join('')}</ul>`;
+}
 const tom = (tekst) => `<p class="tom">${esc(tekst)}</p>`;
 
 function indikatorKort(i) {
@@ -92,18 +109,25 @@ const visninger = {
     const antInd = (p) => data.indikatorer.filter((i) => i.personId === p.id).length;
     fv.sort((a, b) => antInd(b) - antInd(a) || b.roller.length - a.roller.length || a.etternavn.localeCompare(b.etternavn, 'nb'));
     return `<h1>Folkevalgte</h1>
-    <p class="ingress">Registrerte roller er hentet fra Enhetsregisteret. Aksjeeierskap og nærståendes interesser er ikke med.</p>
-    ${fv.length ? `<div class="tabell"><table><thead><tr><th>Navn</th><th>Parti</th><th>Verv</th><th class="num">Roller</th><th class="num">Indikatorer</th></tr></thead><tbody>
-    ${fv.map((p) => `<tr><td><a href="#/folkevalgt/${encodeURIComponent(p.id)}">${esc(p.navn)}</a></td><td>${esc(p.parti ?? '–')}</td><td>${esc(p.verv ?? '–')}</td><td class="num">${p.roller.length}</td><td class="num">${antInd(p) || '–'}</td></tr>`).join('')}
+    <p class="ingress">Registrerte roller er hentet fra Enhetsregisteret. «Inhabil overfor» teller virksomheter der rollen etter forvaltningsloven § 6 første ledd gjør vedkommende inhabil når virksomheten er part i en sak. Åpne en person for å se hvilke.</p>
+    ${fv.length ? `<div class="tabell"><table><thead><tr><th>Navn</th><th>Parti</th><th>Verv</th><th class="num">Roller</th><th class="num" title="Virksomheter der vedkommende etter loven er inhabil når virksomheten er part">Inhabil overfor</th><th class="num">Indikatorer</th></tr></thead><tbody>
+    ${fv.map((p) => `<tr><td><a href="#/folkevalgt/${encodeURIComponent(p.id)}">${esc(p.navn)}</a></td><td>${esc(p.parti ?? '–')}</td><td>${esc(p.verv ?? '–')}</td><td class="num">${p.roller.length}</td><td class="num">${habilitet(p).lov.length || '–'}</td><td class="num">${antInd(p) || '–'}</td></tr>`).join('')}
     </tbody></table></div>` : tom(st.q ? 'Ingen folkevalgte passer med søket.' : 'Ingen liste over folkevalgte er lagt inn for denne kommunen.')}`;
   },
 
+  // Habilitetskart: virksomheter der loven selv gjør personen inhabil når virksomheten er part i en sak.
+  // Bygger bare på registrerte roller; om personen faktisk deltok i en sak, står i møteprotokollene.
   folkevalgt(id) {
     const p = person(id);
     if (!p) return tom('Fant ikke personen.');
-    const ind = data.indikatorer.filter((i) => i.personId === p.id);
+    const ind = data.indikatorer.filter((i) => i.personId === p.id), hab = habilitet(p);
     return `<p><a href="#/folkevalgte">← Alle folkevalgte</a></p><h1>${esc(p.navn)}</h1>
     <dl class="fakta"><dt>Verv</dt><dd>${esc(p.verv ?? '–')}</dd><dt>Parti</dt><dd>${esc(p.parti ?? '–')}</dd>${p.kilde ? `<dt>Kilde</dt><dd>${lenke(p.kilde, 'Kommunens oversikt')}</dd>` : ''}</dl>
+    <h2>Habilitet</h2>
+    ${hab.lov.length ? `<p>${esc(p.navn)} er etter forvaltningsloven § 6 første ledd inhabil i saker der disse virksomhetene er part. Det følger av rollen alene, uten noen skjønnsmessig vurdering:</p>${habilitetsliste(hab.lov, 'lov')}` : '<p>Ingen registrerte roller som etter loven alene gjør vedkommende inhabil.</p>'}
+    ${hab.vurderes.length ? `<p>Må vurderes konkret etter § 6 annet ledd (særegne forhold) hvis virksomheten er part i en sak:</p>${habilitetsliste(hab.vurderes, 'vurderes')}` : ''}
+    ${hab.ubekreftet.length ? `<p>Ubekreftet. Treffet bygger bare på navn og må kontrolleres:</p>${habilitetsliste(hab.ubekreftet, 'ubekreftet')}` : ''}
+    <p class="liten">Oversikten viser hvor vedkommende vil være inhabil, ikke at vedkommende har deltatt i en sak. Nærståendes interesser (ektefelle, slekt, nære venner) er ikke med. Kommuneloven § 11-10 gjør reglene gjeldende for folkevalgte.</p>
     <h2>Registrerte roller</h2>
     ${p.roller.length ? `<div class="tabell"><table><thead><tr><th>Virksomhet</th><th>Rolle</th><th>Type</th><th>Sist endret</th><th>Identitet</th></tr></thead><tbody>
     ${p.roller.map((r) => { const s = selskap(r.orgnr); return `<tr><td>${brreg(r.orgnr, s.navn ?? r.orgnr)}</td><td>${esc(r.rolle)}</td><td>${esc(s.orgform ?? '–')}</td><td>${dato(r.sistEndret)}</td><td>${r.identitet === 'sterk' ? 'Navn og fødselsår stemmer' : '<span class="brikke">Kun navnetreff</span>'}</td></tr>`; }).join('')}
@@ -180,6 +204,8 @@ const visninger = {
     <p>Kunngjøringer om styreendringer inneholder navn, men ikke fødselsdato. Personer som bare er kjent derfra, kobles til foretak med samme navn i samme kommune, og treffet merkes som ubekreftet.</p>
     <p>En folkevalgt kobles til en rolle i Enhetsregisteret når navnet stemmer og fødselsåret er likt. Mangler fødselsår, vises treffet som «ubekreftet identitet» og må kontrolleres før det brukes. To personer kan ha samme navn og fødselsår, så også sterke treff kan være feil.</p>
     ${data.kommuner.filter((k) => (k.forgjengere ?? []).length).map((k) => `<p><strong>Kommunesammenslåing:</strong> ${esc(k.navn)} kommune ble opprettet ${dato(k.opprettet)} av ${k.forgjengere.map((f) => esc(f.navn)).join(', ')}. Kontrakter og klagesaker fra de tidligere kommunene er tatt med og merket med oppdragsgiveren. Selskaper og kunngjøringer er i Brønnøysundregistrene flyttet til den nye kommunen. Folkevalgte i de tidligere kommunestyrene er ikke med.</p>`).join('')}
+    <h2>Habilitetsoversikten</h2>
+    <p>For hver folkevalgt viser siden hvilke virksomheter vedkommende etter loven er inhabil overfor. Den som er innehaver, daglig leder eller medlem av styret i en virksomhet, er inhabil i saker der virksomheten er part. Det følger direkte av forvaltningsloven § 6 første ledd og krever ingen vurdering. Andre roller og aksjeeierskap må vurderes konkret etter § 6 annet ledd. Siden gjengir opplysninger fra offentlige registre og sier ikke at noen har deltatt i en sak de var inhabile i.</p>
     <h2>Dette fanger siden ikke opp</h2>
     <ul><li>${data.kommuner.some((k) => (k.aksjonaeraar ?? []).length) ? 'Eierskap gjennom mer enn ett ledd, og interesser' : 'Aksjeeierskap uten rolle (aksjonærregisteret er ikke lagt inn), og interesser'} hos ektefelle, familie og nære venner.</li>
     <li>Kjøp under terskelverdi og faktiske utbetalinger – Doffin viser bare kunngjorte anskaffelser.</li>
