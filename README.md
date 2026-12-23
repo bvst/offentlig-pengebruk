@@ -13,10 +13,11 @@ Innsynsløsning som viser mulige interessekonflikter og dokumenterte regelbrudd 
    lånegjeld, investeringer og utgifter per tjenesteområde, sammenlignet med landet og KOSTRA-gruppen.
 5. **Lovpålagte oppgaver:** Menons kartlegging av hvor godt kommunene oppfylte et utvalg lovkrav i 2020.
 
-Kommuner som er lagt inn: pilotene Sigdal (3332), Lillestrøm (3205) og Rælingen (3224), og de ti minste
+Kommuner som er lagt inn: pilotene Sigdal (3332), Lillestrøm (3205) og Rælingen (3224), og de tjue minste
 kommunene etter folketall: Utsira (1151), Modalen (4629), Røyrvik (5043), Træna (1835), Røst (1856),
-Vevelstad (1816), Fedje (4633), Kvitsøy (1144), Leka (5052) og Værøy (1857). Nye kommuner legges inn
-fra de minste og oppover, se «Legge inn en ny kommune».
+Vevelstad (1816), Fedje (4633), Kvitsøy (1144), Leka (5052), Værøy (1857), Solund (4636), Tydal (5033),
+Namsskogan (5044), Loppa (5614), Berlevåg (5630), Nesseby (5636), Åseral (4224), Bokn (1145), Osen (5020)
+og Moskenes (1874). Nye kommuner legges inn fra de minste og oppover, se «Legge inn en ny kommune».
 
 ## Bruk
 
@@ -42,7 +43,7 @@ Se `data/innsendt/LESMEG.md`.
 - `data/innsendt/<knr>/folkevalgte.csv` – liste over folkevalgte. KS' styrevervregister ble lagt
   ned i 2025, og det finnes ingen nasjonal åpen liste, så denne må lages per kommune. Uten listen
   vises kontrakter og saker, men ingen roller for folkevalgte. Valgdirektoratet publiserer
-  kandidatlister med fødselsår for 2023 på valg.no, som kan brukes som kilde.
+  kandidatlister og valgte kandidater med fødselsdato for 2023 på valg.no, som brukes som kilde for fødselsår.
 - `data/innsendt/<knr>/selskaper.csv` – kommunalt eide selskaper som ikke finnes automatisk, for
   eksempel slettede selskaper (`orgnr;navn;eierandel;kilde`).
   Samme fil fører eierskapet: `eierandel` er kommunens direkte andel i prosent, `eier` er fritekst om
@@ -56,24 +57,32 @@ Se `data/innsendt/LESMEG.md`.
 ## Legge inn en ny kommune
 
 1. Lag `data/innsendt/<knr>/folkevalgte.csv` med dagens kommunestyre fra kommunens side eller
-   innsynsløsningens medlemsliste. Fødselsår hentes fra valgstyrets møtebok for 2023 (punkt E2.2
-   «Valgte representanter») eller de godkjente listeforslagene. De ligger som regel som vedlegg til
-   det konstituerende kommunestyremøtet eller valgstyrets møter.
+   innsynsløsningens medlemsliste, og kontroller mot frammøtelisten i den nyeste protokollen.
+   Fødselsår hentes fra Valgdirektoratets regneark over godkjente lister og valgte kandidater for 2023
+   (<https://www.valg.no/om-valg/valgdata/data/valglister-og-kandidater/kommunestyre---og-fylkestingsvalget-2023/>).
+   Regnearkene bruker kommunenumrene fra 2023 og navnene fra valget, så de som har byttet navn
+   eller rykket opp fra varaplass, må kobles for hånd.
 2. Bruker kommunen Elements Publikum eller 360 opengov, legg den inn i `data/protokollkilder.json`.
 3. Kjør `npm run hent -- --kommune <knr>` og `npm run bygg`. Rådataene i `data/raa/` sjekkes ikke inn,
    så byggingen trenger rådata for alle kommunene som skal være med.
 
-Kjente hull i de ti minste kommunene (desember 2026):
+Kjente hull i de tjue minste kommunene (desember 2026):
 
-- Utsira og Fedje: fødselsår er ikke funnet i åpne valgdokumenter, så roller kobles bare på navn.
-  Utsira har 10 av 11 medlemmer; det er ikke protokollert hvem som rykket opp etter Lyndsay Patricia Nilsen.
-- Værøy: bruker ACOS Innsyn, som løsningen ikke leser, så møteprotokollene er ikke med. Hvem som er
-  varaordfører nå, er ikke funnet.
+- Møteprotokollene er ikke med for Værøy, Solund, Bokn, Osen og Moskenes (ACOS Innsyn) og Berlevåg
+  (PDF-er på kommunens nettside). Løsningen leser bare Elements Publikum og 360 opengov.
+- Utsira har 10 av 11 medlemmer; det er ikke protokollert hvem som rykket opp etter Lyndsay Patricia Nilsen.
+- Værøy: hvem som er varaordfører nå, er ikke funnet.
 - Røyrvik: Lars Arne Krukhaug er ført som fast medlem etter sak PS 105/26 (fritak for Hege Grøndal).
   Vedtaket er unntatt offentlighet, så det er uklart om fritaket er varig.
+- Moskenes: fire medlemmer har fritak til april/mai 2027 (sak 087–090/26). De står fortsatt i listen,
+  fordi vedtakene ikke navngir varamedlemmene som møter i stedet.
+- Solund: varaordfører John Sigfred Hugøy søkte i 2026 fritak ut perioden. Utfallet er ikke lest.
 - Leka: Otto Husby Larsen står som uavhengig i protokollen 10.12.2026, men under Senterpartiet på
   kommunens side. Han er ført under Senterpartiet.
-- Røyrvik, Røst, Leka, Værøy, Kvitsøy og Træna: fødselsårene er lest for hånd fra skannede dokumenter.
+- Parti er ført slik kommunen oppgir det nå. I Bokn står de seks som ble valgt for Høyre, som
+  uavhengige fra juni 2026; det samme gjelder enkeltmedlemmer i Kvitsøy, Loppa og Moskenes.
+- Fødselsår bygger på navnebytte for Nathalia Yndestad Helland (Modalen), Heidrun Evjen (Røst),
+  Hege-Anita Roska (Nesseby), Cecilie Berntsen (Moskenes) og Kaisa Moe Blengsli og Brita Stein Hopen (Osen).
 
 ## Prinsipper
 

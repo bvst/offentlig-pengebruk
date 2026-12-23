@@ -11,7 +11,7 @@ const MAPPE = 'data/cache/protokoller';
 
 /** Laster ned en PDF (med diskcache) og returnerer teksten. */
 export async function pdfTekst(url, headers = {}) {
-  const n = createHash('sha1').update(url).digest('hex');
+  const n = createHash('sha1').update(url + (headers.Tenant ? ` tenant=${headers.Tenant}` : '')).digest('hex');
   const pdf = path.join(MAPPE, `${n}.pdf`), txt = path.join(MAPPE, `${n}.txt`);
   try { return await readFile(txt, 'utf8'); } catch { /* hent */ }
   await mkdir(MAPPE, { recursive: true });
@@ -31,7 +31,9 @@ async function elements(kilde, fra, logg) {
     for (const m of moter ?? []) {
       const dato = String(m.MO_START).slice(0, 10);
       if (dato < fra || dato > idag) continue;
-      const d = await hentJson(`${kilde.base}/api/Meetings/${m.MO_ID}`, h, dato < idag.slice(0, 4) ? 24 * 30 : 24);
+      // Enkelte møter gir serverfeil hos leverandøren. Da hoppes møtet over, ikke hele kommunen.
+      let d;
+      try { d = await hentJson(`${kilde.base}/api/Meetings/${m.MO_ID}`, h, dato < idag.slice(0, 4) ? 24 * 30 : 24); } catch (e) { logg(`  hopper over møte ${m.UT_NAVN} ${dato}: ${e.message}`); continue; }
       const mp = (d?.MeetingDocuments ?? []).find((x) => x.DmbDocumentTypeId === 'MP' && !x.IsRestricted);
       if (!mp) continue;
       const url = `${kilde.base}/Documents/ShowMeetingDocument/${d.Database ?? m.Database}/${m.MO_ID}/MP/${mp.Id}`;
