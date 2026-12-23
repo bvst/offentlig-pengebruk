@@ -68,3 +68,12 @@ src/bygg.js      setter sammen site/data/data.json
 site/            nettsiden (HTML, CSS, JS uten byggesteg)
 data/demo/       oppdiktede demodata
 ```
+
+## Publisering på GitHub Pages
+
+`.github/workflows/pages.yml` publiserer mappen `site/` når `main` endres. Slå på Pages under
+Settings → Pages med kilde «GitHub Actions». Dataene bygges ikke i arbeidsflyten: kjør
+`npm run hent` og `npm run bygg` lokalt og sjekk inn `site/data/data.json`.
+
+Siden navngir virkelige personer. Få gjort en juridisk vurdering (personvern og ærekrenkelse)
+før den publiseres åpent. `npm run demo` bygger en versjon med oppdiktede data.

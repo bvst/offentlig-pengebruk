@@ -8,24 +8,27 @@ export const LEDENDE_ROLLER = new Set(['DAGL', 'LEDE', 'NEST', 'MEDL', 'INNH', '
 
 export function lagIndikatorer({ folkevalgte, kontrakter, selskaper }) {
   const ut = [];
-  const perLeverandor = new Map();
+  // En folkevalgt kobles bare mot kontrakter fra kommunen vedkommende satt i kommunestyret for.
+  const gjelder = (p, k) => (p.tidligere ? k.oppdragsgiver === `${p.tidligereKommune} kommune` : !k.oppdragsgiver);
+  const alleLeverandorer = new Map();
+  const perLeverandor = { for: (p, orgnr) => (alleLeverandorer.get(`${p.knr}:${orgnr}`) ?? []).filter((k) => gjelder(p, k)) };
   for (const k of kontrakter) {
     for (const v of k.vinnere) {
       if (!v.orgnr) continue;
       const n = `${k.knr}:${v.orgnr}`;
-      if (!perLeverandor.has(n)) perLeverandor.set(n, []);
-      perLeverandor.get(n).push(k);
+      if (!alleLeverandorer.has(n)) alleLeverandorer.set(n, []);
+      alleLeverandorer.get(n).push(k);
     }
   }
   for (const p of folkevalgte) {
     const perSelskap = new Map();
     for (const r of p.roller ?? []) {
-      if (!perLeverandor.has(`${p.knr}:${r.orgnr}`)) continue;
+      if (!perLeverandor.for(p, r.orgnr).length) continue;
       if (!perSelskap.has(r.orgnr)) perSelskap.set(r.orgnr, []);
       perSelskap.get(r.orgnr).push(r);
     }
     for (const [orgnr, roller] of perSelskap) {
-      const kontr = perLeverandor.get(`${p.knr}:${orgnr}`);
+      const kontr = perLeverandor.for(p, orgnr);
       const sterk = roller.some((r) => r.identitet === 'sterk');
       const ledende = roller.some((r) => LEDENDE_ROLLER.has(r.rollekode));
       const selskap = selskaper[orgnr]?.navn ?? kontr[0].vinnere.find((v) => v.orgnr === orgnr)?.navn ?? orgnr;
@@ -37,7 +40,8 @@ export function lagIndikatorer({ folkevalgte, kontrakter, selskaper }) {
         alvor: !sterk ? 'uavklart' : ledende ? 'hoy' : 'middels',
         tittel: `${p.navn} har rolle i ${selskap}, som har fått kontrakt med kommunen`,
         forklaring: `${p.navn} (${p.verv || 'folkevalgt'}${p.parti ? ', ' + p.parti : ''}) er registrert som ${rolletekst} i ${selskap}. `
-          + `Selskapet står som vinner av ${kontr.length} kunngjort${kontr.length > 1 ? 'e' : ''} kontrakt${kontr.length > 1 ? 'er' : ''} der kommunen er oppdragsgiver.`
+          + `Selskapet står som vinner av ${kontr.length} kunngjort${kontr.length > 1 ? 'e' : ''} kontrakt${kontr.length > 1 ? 'er' : ''} der ${p.tidligere ? p.tidligereKommune + ' kommune' : 'kommunen'} er oppdragsgiver.`
+          + (p.tidligere ? ' Rollen er hentet fra dagens register og kan være tatt etter at vervet og kontrakten var avsluttet.' : '')
           + (kontr.some((k) => k.vinnere.some((v) => v.orgnr === orgnr && v.orgnrKilde === 'navneoppslag')) ? ' Kunngjøringen oppgir ikke organisasjonsnummer; selskapet er funnet ved oppslag på navn.' : '')
           + (sterk ? '' : ' Identiteten er ikke bekreftet: treffet bygger bare på navn og må kontrolleres før det brukes.'),
         sporsmaal: 'Deltok den folkevalgte i behandlingen av saker som gjaldt selskapet, og ble habiliteten vurdert og protokollert?',
@@ -50,8 +54,8 @@ export function lagIndikatorer({ folkevalgte, kontrakter, selskaper }) {
   // Eierskap fra aksjonærregisteret: folkevalgt eier minst 5 % (direkte eller gjennom ett ledd) av en leverandør.
   for (const p of folkevalgte) {
     for (const e of p.eierskap ?? []) {
-      const kontr = perLeverandor.get(`${p.knr}:${e.orgnr}`);
-      if (!kontr || (e.andel ?? 0) < 0.05) continue;
+      const kontr = perLeverandor.for(p, e.orgnr);
+      if (!kontr.length || (e.andel ?? 0) < 0.05) continue;
       const pst = `${(e.andel * 100).toFixed(e.andel < 0.1 ? 1 : 0).replace('.', ',')} %`;
       ut.push({
         id: `eier-${p.id}-${e.orgnr}`, knr: p.knr, type: 'EIER_HOS_LEVERANDOR', alvor: e.andel >= 0.2 ? 'hoy' : 'middels',

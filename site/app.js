@@ -62,7 +62,7 @@ function forSaken(s) {
 
 const visninger = {
   oversikt() {
-    const ind = iKommune(data.indikatorer), saker = iKommune(data.saker), fv = iKommune(data.folkevalgte), kontr = iKommune(data.kontrakter);
+    const ind = iKommune(data.indikatorer), saker = iKommune(data.saker), fv = iKommune(data.folkevalgte).filter((p) => !p.tidligere), kontr = iKommune(data.kontrakter);
     const k = data.kommuner.find((x) => x.knr === st.knr);
     const brudd = saker.filter((s) => s.kilde !== 'KOFA' || ['gebyr', 'brudd'].includes(s.utfall));
     return `<h1>${esc(k.navn)} kommune</h1>

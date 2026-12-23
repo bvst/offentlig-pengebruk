@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { bygg, lesFolkevalgte } from './bygg.js';
+import { bygg, lesAlleFolkevalgte } from './bygg.js';
 import { finnKommunaleSelskaper, finnKommune, finnOrgnrForNavn, finnRollerIFil, hentEnhet, hentForetakIKommune, hentRollerForEnhet, lastNedRoller } from './kilder/brreg.js';
 import { hentKontrakter } from './kilder/doffin.js';
 import { hentSaker } from './kilder/kofa.js';
@@ -57,7 +57,7 @@ async function hent() {
     }
     logg(`Kommunalt eide selskaper: ${kommunale.length} (${kommunale.reduce((n, x) => n + x.personer.length, 0)} personer i styre og ledelse over tid)`);
 
-    const folkevalgte = await lesFolkevalgte(path.join('data/innsendt', knr, 'folkevalgte.csv'), knr);
+    const folkevalgte = await lesAlleFolkevalgte(path.join('data/innsendt', knr), knr);
     if (!folkevalgte.length) logg(`Ingen liste over folkevalgte (data/innsendt/${knr}/folkevalgte.csv).`);
     const styrende = kommunale.flatMap((x) => x.personer.filter((p) => p.perioder.some((q) => q.rollekode !== 'VARA')));
     const selskaper = {};
