@@ -78,3 +78,38 @@ test('saker uten kilde eller med ukjent status avvises', () => {
   assert.throws(() => validerSak({ ...ok, status: 'rykte' }), /status/);
   assert.throws(() => validerSak({ ...ok, kilder: [{ tittel: 'K', url: 'javascript:alert(1)' }] }), /https/);
 });
+
+import { perioder, tolkKunngjoring as tolkBrregKunngjoring } from '../src/kilder/kunngjoringer.js';
+import { lagSelskapsindikatorer, personerISelskap } from '../src/selskaper.js';
+
+test('kunngjøring: roller og adresse tolkes, adresser på personer tas ikke med', () => {
+  const html = 'x Kunngj&oslash;ring for:<p>Organisasjonsform:</p><p>Aksjeselskap</p><p>Ny forretningsadresse</p><p>:</p><p>Eksempelveien 1</p><p>9999 EKSEMPELVIK</p><p>Styre</p><p>:</p><p>Styrets leder:</p><p>Kari Eksempel, Gata 2, 9999 EKSEMPELVIK</p><p>Styremedlem:</p><p>Ola Testmann</p><p>Daglig leder:</p><p>Per Testmann</p><p>Foretaksregisteret 01.02.2020</p><a>Vis alle</a>';
+  const t = tolkBrregKunngjoring(html);
+  assert.equal(t.adresse, 'Eksempelveien 1');
+  assert.deepEqual(t.roller, [{ rollekode: 'LEDE', navn: 'Kari Eksempel' }, { rollekode: 'MEDL', navn: 'Ola Testmann' }, { rollekode: 'DAGL', navn: 'Per Testmann' }]);
+});
+
+test('perioder: den som mangler i neste styrekunngjøring, regnes som fratrådt', () => {
+  const p = perioder([
+    { dato: '2010-01-01', roller: [{ rollekode: 'DAGL', navn: 'A' }], url: 'u1' },
+    { dato: '2011-01-01', roller: [{ rollekode: 'LEDE', navn: 'B' }, { rollekode: 'MEDL', navn: 'C' }], url: 'u2' },
+    { dato: '2015-01-01', roller: [{ rollekode: 'LEDE', navn: 'B' }], url: 'u3' },
+  ], '2020-01-01').roller.map((r) => [r.navn, r.fra, r.til]).sort();
+  assert.deepEqual(p, [['A', '2010-01-01', '2020-01-01'], ['B', '2011-01-01', '2020-01-01'], ['C', '2011-01-01', '2015-01-01']]);
+});
+
+test('selskapsindikatorer: eget foretak på samme adresse, felles etternavn, og datering', () => {
+  const sel = { orgnr: '000000301', knr: '9999', navn: 'Vann AS', adresse: null, naaRoller: [], historikk: { adresser: [{ fra: '2005-01-01', adresse: 'Eksempelveien 1' }], roller: [
+    { rollekode: 'DAGL', navn: 'Per Testmann', fra: '2001-06-01', til: null }, { rollekode: 'MEDL', navn: 'Ola Testmann', fra: '2011-01-01', til: '2020-01-01' },
+    { rollekode: 'MEDL', navn: 'Kari Eksempel', fra: '2011-01-01', til: '2014-01-01' }, { rollekode: 'VARA', navn: 'Nora Fiktiv', fra: '2011-01-01', til: null }] } };
+  sel.personer = personerISelskap(sel);
+  const rolle = (navn, orgnr, rollekode, sistEndret) => { sel.personer.find((p) => p.navn === navn).andreRoller = [{ orgnr, rolle: 'Innehaver', rollekode, sistEndret, identitet: 'svak' }]; };
+  rolle('Per Testmann', '1', 'INNH', '2003-01-01');   // samme adresse
+  rolle('Ola Testmann', '2', 'INNH', '2000-01-01');   // byggebransje
+  rolle('Kari Eksempel', '3', 'INNH', '2016-01-01');  // registrert etter at hun gikk ut av styret
+  rolle('Nora Fiktiv', '2', 'INNH', '2000-01-01');    // bare varamedlem
+  sel.personer.find((p) => p.navn === 'Per Testmann').andreRoller.push({ orgnr: '4', rolle: 'Styrets leder', rollekode: 'LEDE', sistEndret: '2002-01-01', identitet: 'svak' }); // konsernselskap, ikke eget
+  const selskaper = { 1: { navn: 'Service', orgformKode: 'ENK', naeringskode: '96.0', adresse: 'EKSEMPELVEIEN 1' }, 2: { navn: 'Testmann Bygg AS', orgformKode: 'AS', naeringskode: '41.200', adresse: 'X' }, 4: { navn: 'Konsern Datter AS', orgformKode: 'AS', naeringskode: '41.200', adresse: 'Eksempelveien 1' }, 3: { navn: 'Graving', orgformKode: 'ENK', naeringskode: '43.1', adresse: 'Y' } };
+  const ind = lagSelskapsindikatorer({ kommunaleSelskaper: [sel], selskaper });
+  assert.deepEqual(ind.map((i) => [i.type, i.alvor, i.synligFra]), [['EGET_FORETAK', 'hoy', '2003-01-01'], ['EGET_FORETAK', 'middels', '2011-01-01'], ['FELLES_ETTERNAVN', 'uavklart', '2011-01-01']]);
+});

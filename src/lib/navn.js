@@ -28,6 +28,7 @@ export function navnForenlig(a, b) {
  */
 export function identitet(folkevalgt, rolleperson) {
   if (!navnForenlig(folkevalgt, rolleperson)) return null;
+  if (folkevalgt.fodselsdato && rolleperson.fodselsdato) return folkevalgt.fodselsdato === rolleperson.fodselsdato ? 'sterk' : null;
   const aar = String(folkevalgt.fodselsaar ?? '').trim();
   const regAar = String(rolleperson.fodselsdato ?? '').slice(0, 4);
   if (!aar || !regAar) return 'svak';

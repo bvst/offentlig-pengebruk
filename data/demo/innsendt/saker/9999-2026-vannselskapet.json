@@ -1,0 +1,17 @@
+{
+ "knr": "9999",
+ "tittel": "Fiktiv sak: Revisjonen fant avtaler med nærstående i vannselskapet",
+ "kategori": "inhabilitet",
+ "status": "revisjonsrapport",
+ "dato": "2026-03-10",
+ "orgnr": [
+  "000000301"
+ ],
+ "sammendrag": "Oppdiktet eksempel. Kommunerevisjonen fant at daglig leder i det kommunalt eide vannselskapet hadde kjøpt gravetjenester fra sitt eget foretak uten styrebehandling.",
+ "kilder": [
+  {
+   "tittel": "Eksempelkilde (demodata – lenken er en plassholder)",
+   "url": "https://example.org/demo-rapport"
+  }
+ ]
+}

@@ -72,3 +72,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .bunn p { margin: .3rem 0; }
 dl.fakta { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0 0 1rem; }
 dl.fakta dt { color: var(--dempet); } dl.fakta dd { margin: 0; }
+details.for { margin-top: .6rem; border-top: 1px solid var(--strek); padding-top: .55rem; }
+details.for summary { cursor: pointer; font-weight: 600; color: var(--aksent); }
+details.for li { margin: .35rem 0; }
+.liten { color: var(--dempet); font-size: .85rem; }

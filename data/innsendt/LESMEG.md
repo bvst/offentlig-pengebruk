@@ -15,6 +15,15 @@ fornavn;etternavn;fodselsaar;parti;verv;kilde
   og treffet merkes som «ubekreftet identitet».
 - `kilde` er lenken der opplysningen er hentet fra.
 
+## Kommunalt eide selskaper: `<kommunenummer>/selskaper.csv`
+
+Aktive kommunalt eide selskaper finnes automatisk. Legg inn dem som mangler, for eksempel
+selskaper som er slettet eller fusjonert.
+
+```csv
+orgnr;navn;eierandel;kilde
+```
+
 ## Dokumenterte saker: `saker/<valgfritt-navn>.json`
 
 ```json
@@ -24,6 +33,7 @@ fornavn;etternavn;fodselsaar;parti;verv;kilde
   "kategori": "inhabilitet | korrupsjon | grov_uaktsomhet | anskaffelsesbrudd | okonomisk_utroskap | annet",
   "status": "rettskraftig_dom | dom_ikke_rettskraftig | forelegg_vedtatt | tilsynsavgjorelse | lovlighetskontroll | revisjonsrapport | kontrollutvalg | under_etterforskning | frifunnet_henlagt",
   "dato": "2025-06-17",
+  "orgnr": ["valgfritt: org.nr. til selskapet saken gjelder, for etterprøving"],
   "sammendrag": "Hva som er slått fast, og av hvem.",
   "kilder": [{ "tittel": "Dom, rapport eller vedtak", "url": "https://…" }]
 }
