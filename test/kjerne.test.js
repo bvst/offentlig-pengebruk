@@ -202,9 +202,10 @@ test('møteprotokoll: saker, habilitetsvurderinger og sak om virksomhet uten vur
   // Standardsetningen i sak 1 og ordet «rehabilitering» teller ikke.
   assert.deepEqual(r.vurderinger.map((v) => [v.sak, v.utfall, v.personer]), [['3/26', 'inhabil', [{ id: 'kari', utfall: 'inhabil' }]]]);
   assert.deepEqual(r.sakstreff.map((t) => [t.personId, t.sak, t.tilStede, t.habilitet, t.iTittel]), [['ola', '2/26', true, null, true], ['per', '2/26', false, null, true]]);
+  assert.ok(r.sakstreff.every((t) => t.gjelderVirksomheten));
   const ind = lagProtokollindikatorer({ folkevalgte, sakstreff: r.sakstreff });
   assert.equal(ind.length, 1); // bare den som møtte
-  assert.deepEqual([ind[0].type, ind[0].alvor, ind[0].personId], ['SAK_UTEN_HABILITETSVURDERING', 'uavklart', 'ola']);
+  assert.deepEqual([ind[0].type, ind[0].alvor, ind[0].personId], ['SAK_UTEN_HABILITETSVURDERING', 'middels', 'ola']);
 });
 
 import { kodekjede, tolkJsonStat } from '../src/kilder/ssb.js';
