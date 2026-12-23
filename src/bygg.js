@@ -32,6 +32,13 @@ export async function lesAlleFolkevalgte(mappe, knr) {
   return [...await lesFolkevalgte(path.join(mappe, 'folkevalgte.csv'), knr), ...await lesFolkevalgte(path.join(mappe, 'folkevalgte-tidligere.csv'), knr)];
 }
 
+/** ROBEK-status for en kommune ut fra den innsendte listen. Uten liste vises ingenting. */
+export function robekStatus(liste, knr) {
+  if (!liste?.oppdatert || !Array.isArray(liste.kommuner)) return null;
+  const k = liste.kommuner.find((x) => String(x.knr) === String(knr));
+  return { oppdatert: liste.oppdatert, kilde: liste.kilde ?? null, registrert: !!k, hjemmel: k?.hjemmel ?? [] };
+}
+
 export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   const rot = demo ? 'data/demo' : 'data';
   const raa = path.join(rot, 'raa');
@@ -41,6 +48,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
 
   const data = { generert: new Date().toISOString(), demo, kategorier: KATEGORIER, statuser: STATUSER, kommuner: [], folkevalgte: [], selskaper: {}, kontrakter: [], kommunaleSelskaper: [], saker: [], indikatorer: [], habilitetsvurderinger: [], sakstreff: [] };
   const fulleSelskaper = [];
+  const robek = await lesJson(path.join(rot, 'innsendt', 'robek.json'), null);
   for (const knr of knrListe) {
     const kommune = await lesJson(path.join(raa, knr, 'kommune.json'));
     if (!kommune) continue;
@@ -57,7 +65,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     const naer = await lesJson(path.join(raa, knr, 'naerstaaende.json'), { personer: {} });
     for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; p.naerstaaende = naer.personer[p.id] ?? []; }
     Object.assign(data.selskaper, roller.selskaper);
-    data.kommuner.push({ ...kommune, okonomi: await lesJson(path.join(raa, knr, 'okonomi.json'), null), hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], protokoller: { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] }, harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
+    data.kommuner.push({ ...kommune, okonomi: await lesJson(path.join(raa, knr, 'okonomi.json'), null), robek: robekStatus(robek, knr), hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], protokoller: { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] }, harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
     data.folkevalgte.push(...folkevalgte);
     data.kontrakter.push(...kontrakter.kontrakter);
     data.saker.push(...kofa.saker.map((s) => ({
@@ -86,12 +94,13 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   return data;
 }
 
-/** Bytter bare ut økonomitallene i en ferdig bygget datafil, uten at de øvrige rådataene trenger å ligge lokalt. */
+/** Bytter bare ut økonomitallene og ROBEK-statusen i en ferdig bygget datafil, uten at de øvrige rådataene trenger å ligge lokalt. */
 export async function oppdaterOkonomi({ fil = 'site/data/data.json', raa = 'data/raa' } = {}) {
   const data = await lesJson(fil);
   if (!data) throw new Error(`Fant ikke ${fil}. Kjør «npm run bygg» først.`);
   if (data.demo) throw new Error(`${fil} inneholder demodata. Kjør «npm run bygg» først.`);
-  for (const k of data.kommuner) k.okonomi = await lesJson(path.join(raa, k.knr, 'okonomi.json'), k.okonomi ?? null);
+  const robek = await lesJson('data/innsendt/robek.json', null);
+  for (const k of data.kommuner) Object.assign(k, { okonomi: await lesJson(path.join(raa, k.knr, 'okonomi.json'), k.okonomi ?? null), robek: robekStatus(robek, k.knr) ?? k.robek ?? null });
   await writeFile(fil, JSON.stringify(data));
   return data;
 }

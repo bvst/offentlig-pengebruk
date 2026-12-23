@@ -213,7 +213,7 @@ const visninger = {
     <h2>Habilitetsoversikten</h2>
     <p>For hver folkevalgt viser siden hvilke virksomheter vedkommende etter loven er inhabil overfor. Den som er innehaver, daglig leder eller medlem av styret i en virksomhet, er inhabil i saker der virksomheten er part. Det følger direkte av forvaltningsloven § 6 første ledd og krever ingen vurdering. Andre roller og aksjeeierskap må vurderes konkret etter § 6 annet ledd. Siden gjengir opplysninger fra offentlige registre og sier ikke at noen har deltatt i en sak de var inhabile i.</p>
     <h2>Kommuneøkonomi</h2>
-    <p>Regnskapstallene er hentet fra Statistisk sentralbyrås KOSTRA-tabeller og gjelder kommunekonsernet. Det er kommunens egne innrapporterte tall. Kommunen sammenlignes med landet uten Oslo og med sin KOSTRA-gruppe. Kommunenumre som er endret i fylkesreformene, følges bakover i tid. For kommuner som er slått sammen eller delt, vises bare tall fra og med endringen. Tallene sier ikke noe om enkeltutbetalinger eller hvem som har fått pengene.</p>
+    <p>Regnskapstallene er hentet fra Statistisk sentralbyrås KOSTRA-tabeller og gjelder kommunekonsernet. Det er kommunens egne innrapporterte tall. Kommunen sammenlignes med landet uten Oslo og med sin KOSTRA-gruppe. Kommunenumre som er endret i fylkesreformene, følges bakover i tid. For kommuner som er slått sammen eller delt, vises bare tall fra og med endringen. Tallene sier ikke noe om enkeltutbetalinger eller hvem som har fått pengene. ROBEK-status er skrevet av for hånd fra departementets liste og gjelder datoen som står oppgitt.</p>
     <h2>Møteprotokollene</h2>
     <p>Protokollene fra kommunestyret, formannskapet og utvalgene hentes fra kommunens innsynsløsning og leses maskinelt. Siden henter ut setninger om habilitet, og saker der en virksomhet er nevnt ved navn og en folkevalgt har en rolle i virksomheten. Det siste er et tekstsøk: virksomheten kan være nevnt uten å være part, forkortelser fanges ikke, og saker der virksomheten ikke er nevnt ved navn, oppdages ikke. Frammøte leses fra listen først i protokollen og fanger ikke opp at noen kom senere eller gikk tidligere.</p>
     <h2>Dette fanger siden ikke opp</h2>
@@ -512,9 +512,20 @@ function tjenestediagram(tj, o, navn) {
       <span class="vd">${tall(r.perInnbygger)} kr</span></div>`; }).join('')}</div>`;
 }
 
+// Kommuneloven § 28-1 første ledd: grunnlagene for å bli ført i ROBEK.
+const ROBEK = { a: 'driftsbudsjettet er vedtatt med merforbruk', b: 'driftsdelen i økonomiplanen er vedtatt med merforbruk', c: 'et merforbruk skal dekkes inn over flere enn to år etter at det oppsto', d: 'oppsamlet merforbruk er større enn tre prosent av driftsinntektene', e: 'økonomiplanen eller årsbudsjettet ikke er vedtatt innen fristen', f: 'årsregnskapet ikke er vedtatt innen fristen', g: 'departementet har fattet vedtak etter inndelingslova § 16 a' };
+function robekBoks(k) {
+  const r = k.robek;
+  if (!r) return '';
+  const grunn = r.hjemmel.map((b) => (ROBEK[b] ? `${ROBEK[b]} (bokstav ${b})` : `bokstav ${b}`)).join('; ');
+  return `<div class="merknad"><p><strong>${r.registrert ? 'Står i ROBEK.' : 'Står ikke i ROBEK.'}</strong> ${r.registrert
+    ? `${esc(k.navn)} kommune er ført i registeret over kommuner i økonomisk ubalanse${grunn ? `, fordi ${esc(grunn)}` : ''}. Kommunen må da ha statlig godkjenning for å ta opp lån og inngå langsiktige leieavtaler.`
+    : `${esc(k.navn)} kommune er ikke blant kommunene i registeret over kommuner i økonomisk ubalanse.`}
+    <span class="meta">Etter ${lenke(r.kilde, 'departementets liste')} per ${dato(r.oppdatert)}, lagt inn for hånd. Grunnlagene står i ${lenke('https://lovdata.no/lov/2018-06-22-83/§28-1', 'kommuneloven § 28-1')}.</span></p></div>`;
+}
 visninger.okonomi = () => {
   const k = data.kommuner.find((x) => x.knr === st.knr), o = k.okonomi;
-  if (!o) return `<h1>Økonomi</h1>${tom('Regnskapstall er ikke hentet for denne kommunen ennå.')}`;
+  if (!o) return `<h1>Økonomi</h1>${robekBoks(k)}${tom('Regnskapstall er ikke hentet for denne kommunen ennå.')}`;
   const i = o.aar.length - 1, aaret = o.aar[i], nt = (id) => o.nokkeltall.find((x) => x.id === id), ht = (id) => o.hovedtall.find((x) => x.id === id);
   const vis = o.aar.map((_, j) => j).slice(-6);
   const flis = (verdi, tekst, under) => `<div><b>${verdi}</b><span>${esc(tekst)}${under ? `<br>${esc(under)}` : ''}</span></div>`;
@@ -523,6 +534,7 @@ visninger.okonomi = () => {
   return `<h1>Økonomi</h1>
   <p class="ingress">Regnskapstallene ${esc(k.navn)} kommune har rapportert til Statistisk sentralbyrå (KOSTRA) for ${esc(o.aar[0])}–${esc(aaret)}. Tallene gjelder kommunekonsernet, altså kommunen medregnet kommunale foretak og kommunens andel av interkommunale selskaper.</p>
   ${o.brudd ? `<div class="merknad"><p>${o.brudd.type === 'sammenslaaing' ? `${esc(k.navn)} kommune ble slått sammen av ${esc(o.brudd.av.join(', ').replace(/, ([^,]*)$/, ' og $1'))} i ${o.brudd.aar}.` : `Kommunegrensene ble endret i ${o.brudd.aar}.`} Tall fra før ${o.brudd.aar} er ikke sammenlignbare og er utelatt.</p></div>` : ''}
+  ${robekBoks(k)}
   <div class="tall">
     ${flis(mill(ht('driftsinntekter')?.belop[i]), `brutto driftsinntekter i ${aaret}`, `${tall(ht('driftsinntekter')?.perInnbygger[i])} kr per innbygger`)}
     ${flis(pst(nt('netto_driftsresultat')?.kommune[i]), 'netto driftsresultat', `landet uten Oslo: ${pst(nt('netto_driftsresultat')?.landet[i])}`)}
@@ -547,7 +559,7 @@ visninger.okonomi = () => {
   <details class="graf-tabell"><summary>Vis tjenesteområdene som tabell</summary><div class="tabell"><table><thead><tr><th>Tjenesteområde</th><th class="num">Mill. kr</th><th class="num">Kr per innbygger</th>${o.gruppe ? `<th class="num">${esc(o.gruppe.navn)}</th>` : ''}<th class="num">Landet uten Oslo</th></tr></thead><tbody>
   ${tj.rader.map((r) => `<tr><td>${esc(r.navn)}</td><td class="num">${tall(r.belop / 1000, 1)}</td><td class="num">${tall(r.perInnbygger)}</td>${o.gruppe ? `<td class="num">${tall(r.gruppePerInnbygger)}</td>` : ''}<td class="num">${tall(r.landetPerInnbygger)}</td></tr>`).join('')}
   </tbody></table></div></details>` : ''}
-  <p class="liten">Kilde: ${data.demo ? esc(o.kilde.navn) : `${esc(o.kilde.navn)}, tabell ${o.kilde.tabeller.map((nr) => lenke(`https://www.ssb.no/statbank/table/${nr}`, nr)).join(', ')}`}${o.kilde.oppdatert ? `, sist oppdatert av SSB ${dato(o.kilde.oppdatert)}` : ''}. Tallene er kommunens egne innrapporterte regnskapstall og kan avvike fra årsregnskapet kommunestyret har vedtatt. Kommuner i økonomisk ubalanse føres i ${lenke('https://www.regjeringen.no/no/tema/kommuner-og-regioner/kommuneokonomi/robek-2/id449305/', 'ROBEK-registeret')} hos Kommunal- og distriktsdepartementet; det registeret er ikke hentet inn her.</p>`;
+  <p class="liten">Kilde: ${data.demo ? esc(o.kilde.navn) : `${esc(o.kilde.navn)}, tabell ${o.kilde.tabeller.map((nr) => lenke(`https://www.ssb.no/statbank/table/${nr}`, nr)).join(', ')}`}${o.kilde.oppdatert ? `, sist oppdatert av SSB ${dato(o.kilde.oppdatert)}` : ''}. Tallene er kommunens egne innrapporterte regnskapstall og kan avvike fra årsregnskapet kommunestyret har vedtatt.</p>`;
 };
 // Svevende forklaring for diagrammene. Innholdet settes som ren tekst.
 const tipsEl = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'tips', hidden: true }));

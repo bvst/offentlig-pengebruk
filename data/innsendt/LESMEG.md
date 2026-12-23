@@ -41,3 +41,8 @@ orgnr;navn;eierandel;kilde
 
 Byggingen stopper hvis en sak mangler kilde. Skriv bare det kilden dekker, og velg
 statusen som sier hva som faktisk er avgjort.
+
+## ROBEK: `robek.json`
+
+Listen over kommuner i ROBEK, skrevet av fra regjeringen.no. Oppdater `kommuner` og `oppdatert`
+når departementet endrer registeret. `hjemmel` er bokstavene i kommuneloven § 28-1 første ledd.

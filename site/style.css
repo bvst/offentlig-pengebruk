@@ -176,3 +176,4 @@ button.boks:hover { border-color: var(--blekk); }
   .stolper .rad { grid-template-columns: minmax(0, 1fr) 5.5rem; gap: .1rem .8rem; }
   .stolper .nv { grid-column: 1 / -1; }
 }
+.merknad .meta { color: var(--dempet); font-size: .88rem; }
