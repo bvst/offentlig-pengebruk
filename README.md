@@ -84,6 +84,10 @@ data/demo/       oppdiktede demodata
 Løsningen henter ut protokollerte habilitetsvurderinger og saker som nevner en virksomhet der en
 folkevalgt har rolle. Dette er tekstsøk i PDF-er og må alltid kontrolleres mot protokollen.
 
+Medlemmer av utvalg som ikke sitter i kommunestyret, ligger i
+`data/innsendt/<knr>/utvalgsmedlemmer.csv` (samme kolonner som `folkevalgte.csv`). De er hentet fra
+innsynsløsningenes medlemslister, med fødselsår fra kandidatlistene for 2023 der navnet er entydig.
+
 Tidligere kommunestyrer (f.eks. før en sammenslåing) legges i
 `data/innsendt/<knr>/folkevalgte-tidligere.csv` med kolonnene `kommune` og `periode` i tillegg.
 Listene for Skedsmo og Fet 2015–2019 er ufullstendige og bygger på sekundære kilder.

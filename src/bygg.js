@@ -27,9 +27,11 @@ export async function lesFolkevalgte(fil, knr) {
   });
 }
 
-/** Dagens folkevalgte og, om filen finnes, medlemmer av tidligere kommunestyrer. */
+/** Dagens kommunestyre, utvalgsmedlemmer utenom kommunestyret og, om filene finnes, tidligere kommunestyrer. */
 export async function lesAlleFolkevalgte(mappe, knr) {
-  return [...await lesFolkevalgte(path.join(mappe, 'folkevalgte.csv'), knr), ...await lesFolkevalgte(path.join(mappe, 'folkevalgte-tidligere.csv'), knr)];
+  // Medlemmer av utvalg som ikke sitter i kommunestyret, ligger i en egen fil.
+  const utvalg = (await lesFolkevalgte(path.join(mappe, 'utvalgsmedlemmer.csv'), knr)).map((p) => ({ ...p, utvalgsmedlem: true }));
+  return [...await lesFolkevalgte(path.join(mappe, 'folkevalgte.csv'), knr), ...utvalg, ...await lesFolkevalgte(path.join(mappe, 'folkevalgte-tidligere.csv'), knr)];
 }
 
 /** ROBEK-status for en kommune ut fra den innsendte listen. Uten liste vises ingenting. */

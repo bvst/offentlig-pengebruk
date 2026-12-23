@@ -81,7 +81,7 @@ function forSaken(s) {
 
 const visninger = {
   oversikt() {
-    const saker = iKommune(data.saker), fv = iKommune(data.folkevalgte).filter((p) => !p.tidligere), kontr = iKommune(data.kontrakter);
+    const saker = iKommune(data.saker), fv = iKommune(data.folkevalgte).filter((p) => !p.tidligere && !p.utvalgsmedlem), kontr = iKommune(data.kontrakter);
     const k = data.kommuner.find((x) => x.knr === st.knr), o = k.okonomi;
     const brudd = saker.filter((s) => s.kilde !== 'KOFA' || ['gebyr', 'brudd'].includes(s.utfall));
     return `<h1>${esc(k.navn)} kommune</h1>
@@ -115,7 +115,7 @@ const visninger = {
     const antInd = (p) => data.indikatorer.filter((i) => i.personId === p.id).length;
     fv.sort((a, b) => antInd(b) - antInd(a) || b.roller.length - a.roller.length || a.etternavn.localeCompare(b.etternavn, 'nb'));
     return `<h1>Folkevalgte</h1>
-    <p class="ingress">Registrerte roller er hentet fra Enhetsregisteret. «Inhabil overfor» teller virksomheter der rollen etter forvaltningsloven § 6 første ledd gjør vedkommende inhabil når virksomheten er part i en sak. Åpne en person for å se hvilke.</p>
+    <p class="ingress">Registrerte roller er hentet fra Enhetsregisteret. «Inhabil overfor» teller virksomheter der rollen etter forvaltningsloven § 6 første ledd gjør vedkommende inhabil når virksomheten er part i en sak. Åpne en person for å se hvilke. Listen omfatter kommunestyret, medlemmer av utvalg som ikke sitter i kommunestyret, og tidligere kommunestyrer der de er lagt inn.</p>
     ${fv.length ? `<div class="tabell"><table><thead><tr><th>Navn</th><th>Parti</th><th>Verv</th><th class="num">Roller</th><th class="num" title="Virksomheter der vedkommende etter loven er inhabil når virksomheten er part">Inhabil overfor</th><th class="num">Indikatorer</th></tr></thead><tbody>
     ${fv.map((p) => `<tr><td><a href="#/folkevalgt/${encodeURIComponent(p.id)}">${esc(p.navn)}</a></td><td>${esc(p.parti ?? '–')}</td><td>${esc(p.verv ?? '–')}</td><td class="num">${p.roller.length}</td><td class="num">${habilitet(p).lov.length || '–'}</td><td class="num">${antInd(p) || '–'}</td></tr>`).join('')}
     </tbody></table></div>` : tom(st.q ? 'Ingen folkevalgte passer med søket.' : 'Ingen liste over folkevalgte er lagt inn for denne kommunen.')}`;
