@@ -81,21 +81,24 @@ function forSaken(s) {
 
 const visninger = {
   oversikt() {
-    const ind = iKommune(data.indikatorer), saker = iKommune(data.saker), fv = iKommune(data.folkevalgte).filter((p) => !p.tidligere), kontr = iKommune(data.kontrakter);
-    const k = data.kommuner.find((x) => x.knr === st.knr);
+    const saker = iKommune(data.saker), fv = iKommune(data.folkevalgte).filter((p) => !p.tidligere), kontr = iKommune(data.kontrakter);
+    const k = data.kommuner.find((x) => x.knr === st.knr), o = k.okonomi;
     const brudd = saker.filter((s) => s.kilde !== 'KOFA' || ['gebyr', 'brudd'].includes(s.utfall));
     return `<h1>${esc(k.navn)} kommune</h1>
-    <p class="ingress">Siden kobler folkevalgtes registrerte roller i selskaper mot kontrakter kommunen har kunngjort, og samler saker der et tilsyn, en domstol eller revisjonen har konkludert.</p>
+    <p class="ingress">Siden viser kommunens økonomi, hvem kommunen har kunngjort kontrakter med, folkevalgtes registrerte roller i selskaper, og saker der et tilsyn, en domstol eller revisjonen har konkludert.</p>
+    ${o ? `<h2 class="forst">Økonomi</h2>
+    ${okonomiFliser(k, true)}
+    ${robekBoks(k)}
+    ${okonomiTegnforklaring(k)}
+    <div class="diagrammer">${o.nokkeltall.map((n) => linjediagram(n, o, k.navn)).join('')}</div>
+    <p><a href="#/okonomi">Se alle økonomitallene, og hva pengene går til</a></p>` : robekBoks(k)}
+    <h2>Kontrakter, folkevalgte og saker</h2>
     <div class="tall">
-      <a href="#/indikatorer"><b>${ind.length}</b><span>indikatorer på mulig interessekonflikt</span></a>
-      <a href="#/saker"><b>${brudd.length}</b><span>dokumenterte saker med fastslått brudd</span></a>
-      <a href="#/folkevalgte"><b>${fv.filter((p) => p.roller.length).length} av ${fv.length}</b><span>folkevalgte har roller i selskaper</span></a>
       <a href="#/kontrakter"><b>${kontr.length}</b><span>kunngjorte kontraktstildelinger</span></a>
-      ${k.okonomi ? `<a href="#/okonomi"><b>${pst(k.okonomi.nokkeltall.find((n) => n.id === 'netto_driftsresultat')?.kommune.at(-1))}</b><span>netto driftsresultat i ${esc(k.okonomi.aar.at(-1))}</span></a>` : ''}
+      <a href="#/folkevalgte"><b>${fv.filter((p) => p.roller.length).length} av ${fv.length}</b><span>folkevalgte har roller i selskaper</span></a>
+      <a href="#/saker"><b>${brudd.length}</b><span>dokumenterte saker med fastslått brudd</span></a>
     </div>
     ${k.harFolkevalgtliste ? '' : '<div class="merknad" style="margin-top:1.25rem"><p>Det er ikke lagt inn noen liste over folkevalgte for denne kommunen ennå, så roller og indikatorer kan ikke beregnes.</p></div>'}
-    <h2>Indikatorer</h2>
-    ${ind.length ? `<ul class="liste">${ind.slice(0, 3).map(indikatorKort).join('')}</ul>${ind.length > 3 ? `<p><a href="#/indikatorer">Se alle ${ind.length} indikatorer</a></p>` : ''}` : tom('Ingen sammenfall mellom folkevalgtes roller og kommunens leverandører.')}
     <h2>Siste dokumenterte saker</h2>
     ${brudd.length ? `<ul class="liste">${brudd.slice(0, 3).map(sakKort).join('')}</ul><p><a href="#/saker">Se alle saker</a></p>` : tom('Ingen registrerte saker med fastslått brudd.')}`;
   },
@@ -523,26 +526,33 @@ function robekBoks(k) {
     : `${esc(k.navn)} kommune er ikke blant kommunene i registeret over kommuner i økonomisk ubalanse.`}
     <span class="meta">Etter ${lenke(r.kilde, 'departementets liste')} per ${dato(r.oppdatert)}, lagt inn for hånd. Grunnlagene står i ${lenke('https://lovdata.no/lov/2018-06-22-83/§28-1', 'kommuneloven § 28-1')}.</span></p></div>`;
 }
+function okonomiFliser(k, lenket) {
+  const o = k.okonomi, i = o.aar.length - 1, aaret = o.aar[i], nt = (id) => o.nokkeltall.find((x) => x.id === id), ht = (id) => o.hovedtall.find((x) => x.id === id);
+  const flis = (verdi, tekst, under) => `<${lenket ? 'a href="#/okonomi"' : 'div'}><b>${verdi}</b><span>${esc(tekst)}${under ? `<br>${esc(under)}` : ''}</span></${lenket ? 'a' : 'div'}>`;
+  return `<div class="tall">
+    ${flis(mill(ht('driftsinntekter')?.belop[i]), `brutto driftsinntekter i ${aaret}`, `${tall(ht('driftsinntekter')?.perInnbygger[i])} kr per innbygger`)}
+    ${flis(pst(nt('netto_driftsresultat')?.kommune[i]), 'netto driftsresultat', `landet uten Oslo: ${pst(nt('netto_driftsresultat')?.landet[i])}`)}
+    ${flis(pst(nt('disposisjonsfond')?.kommune[i]), 'disposisjonsfond, av driftsinntektene', `landet uten Oslo: ${pst(nt('disposisjonsfond')?.landet[i])}`)}
+    ${flis(`${tall(ht('netto_laanegjeld')?.perInnbygger[i])} kr`, 'netto lånegjeld per innbygger', `landet uten Oslo: ${tall(ht('netto_laanegjeld')?.landetPerInnbygger[i])} kr`)}
+  </div>`;
+}
+function okonomiTegnforklaring(k) {
+  const o = k.okonomi, strek = (kl) => `<svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="${kl}"/></svg>`;
+  return `<div class="graf-tegn"><span>${strek('serie s-kommune')}${esc(k.navn)}</span>${o.gruppe ? `<span>${strek('serie s-gruppe')}${esc(o.gruppe.navn)}</span>` : ''}<span>${strek('serie s-landet')}Landet uten Oslo</span>${o.nokkeltall.some((n) => n.anbefalt != null) ? `<span>${strek('anbefalt')}Anbefalt nivå</span>` : ''}</div>`;
+}
 visninger.okonomi = () => {
   const k = data.kommuner.find((x) => x.knr === st.knr), o = k.okonomi;
   if (!o) return `<h1>Økonomi</h1>${robekBoks(k)}${tom('Regnskapstall er ikke hentet for denne kommunen ennå.')}`;
-  const i = o.aar.length - 1, aaret = o.aar[i], nt = (id) => o.nokkeltall.find((x) => x.id === id), ht = (id) => o.hovedtall.find((x) => x.id === id);
+  const i = o.aar.length - 1, aaret = o.aar[i];
   const vis = o.aar.map((_, j) => j).slice(-6);
-  const flis = (verdi, tekst, under) => `<div><b>${verdi}</b><span>${esc(tekst)}${under ? `<br>${esc(under)}` : ''}</span></div>`;
-  const tegnforklaring = `<div class="graf-tegn"><span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="serie s-kommune"/></svg>${esc(k.navn)}</span>${o.gruppe ? `<span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="serie s-gruppe"/></svg>${esc(o.gruppe.navn)}</span>` : ''}<span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="serie s-landet"/></svg>Landet uten Oslo</span>${o.nokkeltall.some((n) => n.anbefalt != null) ? '<span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="anbefalt"/></svg>Anbefalt nivå</span>' : ''}</div>`;
   const tj = o.tjenester;
   return `<h1>Økonomi</h1>
   <p class="ingress">Regnskapstallene ${esc(k.navn)} kommune har rapportert til Statistisk sentralbyrå (KOSTRA) for ${esc(o.aar[0])}–${esc(aaret)}. Tallene gjelder kommunekonsernet, altså kommunen medregnet kommunale foretak og kommunens andel av interkommunale selskaper.</p>
   ${o.brudd ? `<div class="merknad"><p>${o.brudd.type === 'sammenslaaing' ? `${esc(k.navn)} kommune ble slått sammen av ${esc(o.brudd.av.join(', ').replace(/, ([^,]*)$/, ' og $1'))} i ${o.brudd.aar}.` : `Kommunegrensene ble endret i ${o.brudd.aar}.`} Tall fra før ${o.brudd.aar} er ikke sammenlignbare og er utelatt.</p></div>` : ''}
   ${robekBoks(k)}
-  <div class="tall">
-    ${flis(mill(ht('driftsinntekter')?.belop[i]), `brutto driftsinntekter i ${aaret}`, `${tall(ht('driftsinntekter')?.perInnbygger[i])} kr per innbygger`)}
-    ${flis(pst(nt('netto_driftsresultat')?.kommune[i]), 'netto driftsresultat', `landet uten Oslo: ${pst(nt('netto_driftsresultat')?.landet[i])}`)}
-    ${flis(pst(nt('disposisjonsfond')?.kommune[i]), 'disposisjonsfond, av driftsinntektene', `landet uten Oslo: ${pst(nt('disposisjonsfond')?.landet[i])}`)}
-    ${flis(`${tall(ht('netto_laanegjeld')?.perInnbygger[i])} kr`, 'netto lånegjeld per innbygger', `landet uten Oslo: ${tall(ht('netto_laanegjeld')?.landetPerInnbygger[i])} kr`)}
-  </div>
+  ${okonomiFliser(k)}
   <h2>Utvikling i nøkkeltallene</h2>
-  ${tegnforklaring}
+  ${okonomiTegnforklaring(k)}
   <div class="diagrammer">${o.nokkeltall.map((n) => linjediagram(n, o, k.navn)).join('')}</div>
   <details class="graf-tabell"><summary>Vis nøkkeltallene som tabell</summary><div class="tabell"><table><thead><tr><th>Prosent av brutto driftsinntekter</th>${o.aar.map((a) => `<th class="num">${esc(a)}</th>`).join('')}</tr></thead><tbody>
   ${o.nokkeltall.map((n) => [[k.navn, n.kommune], [o.gruppe?.navn, n.gruppe], ['Landet uten Oslo', n.landet]].filter((x) => x[1]).map(([nv, d], j) => `<tr><td>${j ? `<span class="meta">${esc(nv)}</span>` : `<strong>${esc(n.navn)}</strong>, ${esc(nv)}`}</td>${d.map((w) => `<td class="num">${tall(w, 1)}</td>`).join('')}</tr>`).join('')).join('')}
