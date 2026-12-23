@@ -5,7 +5,8 @@ import { normaliser } from './lib/navn.js';
 
 export const ROLLENAVN = { LEDE: 'styrets leder', NEST: 'nestleder', MEDL: 'styremedlem', VARA: 'varamedlem', DAGL: 'daglig leder', INNH: 'innehaver', OBS: 'observatør' };
 const STYRENDE = new Set(['DAGL', 'LEDE', 'NEST', 'MEDL']);
-const EIERLIGNENDE = new Set(['INNH', 'DAGL', 'LEDE', 'DTSO', 'DTPR', 'KOMP']);
+const EIERLIGNENDE = new Set(['INNH', 'DAGL', 'LEDE', 'DTSO', 'DTPR', 'KOMP', 'EIER']);
+const prosent = (a) => `${(a * 100).toFixed(a < 0.1 ? 1 : 0).replace('.', ',')} %`;
 const PRIVATE_FORMER = new Set(['ENK', 'AS', 'ANS', 'DA', 'KS', 'NUF']);
 // Bransjer som typisk leverer til, eller har direkte nytte av, kommunale drifts- og anleggsselskaper
 // (utbygging, anlegg, håndverk og eiendomsdrift).
@@ -48,23 +49,32 @@ export function lagSelskapsindikatorer({ kommunaleSelskaper, selskaper }) {
       const styrende = p.perioder.filter((x) => STYRENDE.has(x.rollekode));
       if (!styrende.length) continue;
       const perEnhet = new Map();
-      for (const r of p.andreRoller ?? []) {
+      // Eierskap fra aksjonærregisteret (minst 10 %) behandles som en egen «rolle».
+      const eierroller = (p.eierskap ?? []).filter((x) => (x.andel ?? 0) >= 0.1).map((x) => ({
+        orgnr: x.orgnr, rollekode: 'EIER', identitet: x.identitet, sistEndret: `${x.fraAar + 1}-05-31`, til: x.tilAar ? `${x.tilAar}-12-31` : null,
+        rolle: `eier av ${prosent(x.andel)}${x.via ? ` gjennom ${x.via.navn}` : ''} (aksjonærregisteret ${x.fraAar === x.tilAar ? x.tilAar : `${x.fraAar}–${x.tilAar}`})` }));
+      for (const r of [...(p.andreRoller ?? []), ...eierroller]) {
         const e = selskaper[r.orgnr];
         if (!e || r.orgnr === s.orgnr || kommunale.has(r.orgnr) || ['1510', '1520'].includes(e.sektorkode)) continue;
-        if (!PRIVATE_FORMER.has(e.orgformKode) || !EIERLIGNENDE.has(r.rollekode)) continue;
+        const erEier = r.rollekode === 'EIER';
+        if ((!PRIVATE_FORMER.has(e.orgformKode) && !e.slettetSelskap && !erEier) || !EIERLIGNENDE.has(r.rollekode)) continue;
         const sammeAdresse = adresser.some((a) => adresseLik(a, e.adresse));
         const bransje = LEVERANDORBRANSJER.has(String(e.naeringskode ?? '').slice(0, 2));
-        if (!sammeAdresse && !bransje) continue;
+        // Dobbeltrolle: daglig leder i det kommunale selskapet er også daglig leder i et annet selskap.
+        const dobbel = r.rollekode === 'DAGL' && styrende.some((x) => x.rollekode === 'DAGL');
+        const lederEier = erEier && styrende.some((x) => ['DAGL', 'LEDE'].includes(x.rollekode));
+        if (!sammeAdresse && !bransje && !dobbel && !lederEier) continue;
         // Rollen i det private foretaket må ha vært registrert mens personen satt i det kommunale selskapet.
-        const overlapp = styrende.filter((x) => !x.til || !r.sistEndret || r.sistEndret <= x.til);
+        const overlapp = styrende.filter((x) => (!x.til || !r.sistEndret || r.sistEndret <= x.til) && (!r.til || r.til >= x.fra));
         if (!overlapp.length) continue;
-        if (!perEnhet.has(r.orgnr)) perEnhet.set(r.orgnr, { e, roller: [], sammeAdresse, overlapp });
+        if (!perEnhet.has(r.orgnr)) perEnhet.set(r.orgnr, { e, roller: [], sammeAdresse, overlapp, sikker: false });
+        if (dobbel || erEier) perEnhet.get(r.orgnr).sikker = true;
         perEnhet.get(r.orgnr).roller.push(r);
       }
       // Et styreverv i et aksjeselskap viser ikke eierskap (det kan være et konsern- eller datterselskap).
       // Aksjeselskaper tas bare med når personen er både daglig leder og styreleder, eller selskapet bærer etternavnet.
       for (const [orgnr, v] of perEnhet) {
-        if (v.e.orgformKode !== 'AS') continue;
+        if (v.e.orgformKode !== 'AS' || v.sikker) continue;
         const koder = new Set(v.roller.map((r) => r.rollekode));
         const baererNavnet = ` ${normaliser(v.e.navn)} `.includes(` ${normaliser(p.etternavn)} `);
         if (!(koder.has('DAGL') && koder.has('LEDE')) && !baererNavnet) perEnhet.delete(orgnr);
@@ -76,12 +86,12 @@ export function lagSelskapsindikatorer({ kommunaleSelskaper, selskaper }) {
         const rolleHer = overlapp.map((x) => `${ROLLENAVN[x.rollekode]} ${aar(x.fra)}–${aar(x.til)}`).join(', ');
         const sammeAdresse = treff.some((t) => t.sammeAdresse);
         const sterk = treff.every((t) => t.roller.some((r) => r.identitet === 'sterk'));
-        const foretak = treff.map((t) => `${t.e.navn} (${[...new Set(t.roller.map((r) => r.rolle.toLowerCase()))].join(' og ')}; ${(t.e.naering ?? 'ukjent næring').toLowerCase()}${t.sammeAdresse ? `; samme adresse som selskapet: ${t.e.adresse}` : ''})`);
+        const foretak = treff.map((t) => `${t.e.navn} (${[...new Set(t.roller.map((r) => r.rolle.toLowerCase()))].join(' og ')}; ${t.e.slettedato ? `slettet ${t.e.slettedato.slice(0, 4)}` : (t.e.naering ?? 'ukjent næring').toLowerCase()}${t.sammeAdresse ? `; samme adresse som selskapet: ${t.e.adresse}` : ''})`);
         ut.push({
           id: `eget-${p.id}`, knr: s.knr, type: 'EGET_FORETAK',
           alvor: sammeAdresse ? 'hoy' : 'middels',
-          tittel: `${p.navn} i ${s.navn} har ${treff.length === 1 ? 'eget foretak' : `${treff.length} egne foretak`} ${sammeAdresse ? 'på selskapets adresse' : 'i nærliggende bransje'}`,
-          forklaring: `${p.navn} er registrert som ${rolleHer} i det kommunalt eide selskapet ${s.navn}, og har samtidig eier- eller lederrolle i: ${foretak.join('; ')}.`
+          tittel: `${p.navn} i ${s.navn} har ${treff.length === 1 ? 'rolle eller eierskap i ett annet foretak' : `roller eller eierskap i ${treff.length} andre foretak`}${sammeAdresse ? ', blant dem på selskapets adresse' : ''}`,
+          forklaring: `${p.navn} er registrert som ${rolleHer} i det kommunalt eide selskapet ${s.navn}, og har i samme tidsrom vært registrert i: ${foretak.join('; ')}.`
             + (sterk ? '' : ' Koblingen bygger på navn og kommune, ikke fødselsdato, og må kontrolleres.'),
           sporsmaal: 'Har foretakene levert varer eller tjenester til selskapet eller hatt nytte av selskapets beslutninger, og ble sakene i så fall behandlet uten at vedkommende deltok (aksjeloven §§ 3-8 og 6-27)?',
           synligFra: senest(overlapp.map((x) => x.fra).sort()[0], treff.map((t) => t.roller.map((r) => r.sistEndret).filter(Boolean).sort()[0]).filter(Boolean).sort()[0]),

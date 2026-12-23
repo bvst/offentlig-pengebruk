@@ -47,6 +47,21 @@ export function lagIndikatorer({ folkevalgte, kontrakter, selskaper }) {
       });
     }
   }
+  // Eierskap fra aksjonærregisteret: folkevalgt eier minst 5 % (direkte eller gjennom ett ledd) av en leverandør.
+  for (const p of folkevalgte) {
+    for (const e of p.eierskap ?? []) {
+      const kontr = perLeverandor.get(`${p.knr}:${e.orgnr}`);
+      if (!kontr || (e.andel ?? 0) < 0.05) continue;
+      const pst = `${(e.andel * 100).toFixed(e.andel < 0.1 ? 1 : 0).replace('.', ',')} %`;
+      ut.push({
+        id: `eier-${p.id}-${e.orgnr}`, knr: p.knr, type: 'EIER_HOS_LEVERANDOR', alvor: e.andel >= 0.2 ? 'hoy' : 'middels',
+        tittel: `${p.navn} eier ${pst} av ${e.selskap}, som har fått kontrakt med kommunen`,
+        forklaring: `${p.navn} (${p.verv || 'folkevalgt'}${p.parti ? ', ' + p.parti : ''}) sto per 31. desember ${e.tilAar} som eier av ${pst} av ${e.selskap}${e.via ? `, gjennom ${e.via.navn}` : ''}. Selskapet står som vinner av ${kontr.length} kunngjort${kontr.length > 1 ? 'e' : ''} kontrakt${kontr.length > 1 ? 'er' : ''} der kommunen er oppdragsgiver. Koblingen bygger på navn og fødselsår.`,
+        sporsmaal: 'Deltok den folkevalgte i behandlingen av saker som gjaldt selskapet, og ble habiliteten vurdert og protokollert?',
+        synligFra: `${e.fraAar + 1}-05-31`, personId: p.id, orgnr: e.orgnr, kontraktIder: kontr.map((k) => k.id),
+      });
+    }
+  }
   const rang = { hoy: 0, middels: 1, uavklart: 2 };
   return ut.sort((a, b) => rang[a.alvor] - rang[b.alvor] || b.kontraktIder.length - a.kontraktIder.length);
 }

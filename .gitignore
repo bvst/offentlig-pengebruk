@@ -2,3 +2,6 @@ node_modules/
 data/cache/
 data/raa/
 .DS_Store
+# Aksjonærregisteret inneholder personopplysninger om alle aksjeeiere og skal ikke i repoet.
+data/innsendt/aksjonaerer/*
+!data/innsendt/aksjonaerer/LESMEG.md

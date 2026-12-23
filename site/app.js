@@ -7,7 +7,8 @@ const lenke = (url, tekst) => (/^https:\/\//.test(url ?? '') ? `<a href="${esc(u
 
 const ALVOR = {
   ROLLE_HOS_LEVERANDOR: { hoy: 'Ledende rolle hos leverandør', middels: 'Rolle hos leverandør', uavklart: 'Ubekreftet identitet' },
-  EGET_FORETAK: { hoy: 'Eget foretak, samme adresse', middels: 'Eget foretak', uavklart: 'Ubekreftet' },
+  EGET_FORETAK: { hoy: 'Annet foretak, samme adresse', middels: 'Annet foretak', uavklart: 'Ubekreftet' },
+  EIER_HOS_LEVERANDOR: { hoy: 'Eier hos leverandør', middels: 'Mindre eierandel hos leverandør' },
   FELLES_ETTERNAVN: { uavklart: 'Mulig slektskap' },
 };
 const ROLLE = { LEDE: 'Styrets leder', NEST: 'Nestleder', MEDL: 'Styremedlem', VARA: 'Varamedlem', DAGL: 'Daglig leder', INNH: 'Innehaver', OBS: 'Observatør' };
@@ -107,6 +108,9 @@ const visninger = {
     ${p.roller.length ? `<div class="tabell"><table><thead><tr><th>Virksomhet</th><th>Rolle</th><th>Type</th><th>Sist endret</th><th>Identitet</th></tr></thead><tbody>
     ${p.roller.map((r) => { const s = selskap(r.orgnr); return `<tr><td>${brreg(r.orgnr, s.navn ?? r.orgnr)}</td><td>${esc(r.rolle)}</td><td>${esc(s.orgform ?? '–')}</td><td>${dato(r.sistEndret)}</td><td>${r.identitet === 'sterk' ? 'Navn og fødselsår stemmer' : '<span class="brikke">Kun navnetreff</span>'}</td></tr>`; }).join('')}
     </tbody></table></div>` : tom('Ingen registrerte roller funnet i Enhetsregisteret.')}
+    ${(p.eierskap ?? []).length ? `<h2>Aksjeeierskap</h2><div class="tabell"><table><thead><tr><th>Selskap</th><th class="num">Andel</th><th>Eid gjennom</th><th>Registrert</th></tr></thead><tbody>
+    ${p.eierskap.map((e) => `<tr><td>${brreg(e.orgnr, e.selskap)}</td><td class="num">${e.andel == null ? '–' : (e.andel * 100).toFixed(1).replace('.', ',') + ' %'}</td><td>${esc(e.via?.navn ?? 'Direkte')}</td><td>${e.fraAar === e.tilAar ? e.tilAar : `${e.fraAar}–${e.tilAar}`}</td></tr>`).join('')}
+    </tbody></table></div><p class="liten">Fra Skatteetatens aksjonærregister per 31. desember hvert år. Koblet på navn og fødselsår.</p>` : ''}
     <h2>Indikatorer</h2>
     ${ind.length ? `<ul class="liste">${ind.map(indikatorKort).join('')}</ul>` : tom('Ingen av virksomhetene står som vinner av kunngjorte kontrakter med kommunen.')}`;
   },
@@ -163,7 +167,8 @@ const visninger = {
     return `<div class="prosa"><h1>Metode, feilkilder og tilsvar</h1>
     <h2>Hva siden viser</h2>
     <ul><li><strong>Rolle hos leverandør:</strong> en folkevalgt har en registrert rolle i en virksomhet som står som vinner av en kunngjort kontrakt med kommunen.</li>
-    <li><strong>Eget foretak:</strong> en person i styret eller ledelsen i et kommunalt eid selskap har samtidig eier- eller lederrolle i et privat foretak som er registrert på selskapets adresse, eller som driver med utbygging, anlegg, håndverk eller eiendomsdrift.</li>
+    <li><strong>Annet foretak:</strong> en person i styret eller ledelsen i et kommunalt eid selskap har i samme tidsrom vært innehaver, leder eller eier i et privat foretak som er registrert på selskapets adresse, eller som driver med utbygging, anlegg, håndverk eller eiendomsdrift. En daglig leder som også er daglig leder i et annet selskap, tas alltid med. Slettede selskaper er med der historikken er hentet.</li>
+    <li><strong>Eier hos leverandør:</strong> en folkevalgt eier minst 5 prosent av en leverandør, direkte eller gjennom et holdingselskap. Krever at aksjonærregisteret er lagt inn.</li>
     <li><strong>Mulig slektskap:</strong> daglig leder eller styreleder og et annet styremedlem i et kommunalt eid selskap har samme etternavn i samme periode.</li>
     <li><strong>Dokumenterte saker:</strong> avgjørelser fra KOFA hentes automatisk. Andre saker (dommer, lovlighetskontroller, revisjonsrapporter) registreres manuelt og må ha kilde.</li></ul>
     <h2>Hva loven sier</h2>
@@ -175,7 +180,7 @@ const visninger = {
     <p>Kunngjøringer om styreendringer inneholder navn, men ikke fødselsdato. Personer som bare er kjent derfra, kobles til foretak med samme navn i samme kommune, og treffet merkes som ubekreftet.</p>
     <p>En folkevalgt kobles til en rolle i Enhetsregisteret når navnet stemmer og fødselsåret er likt. Mangler fødselsår, vises treffet som «ubekreftet identitet» og må kontrolleres før det brukes. To personer kan ha samme navn og fødselsår, så også sterke treff kan være feil.</p>
     <h2>Dette fanger siden ikke opp</h2>
-    <ul><li>Aksjeeierskap uten rolle, og interesser hos ektefelle, familie og nære venner.</li>
+    <ul><li>${data.kommuner.some((k) => (k.aksjonaeraar ?? []).length) ? 'Eierskap gjennom mer enn ett ledd, og interesser' : 'Aksjeeierskap uten rolle (aksjonærregisteret er ikke lagt inn), og interesser'} hos ektefelle, familie og nære venner.</li>
     <li>Kjøp under terskelverdi og faktiske utbetalinger – Doffin viser bare kunngjorte anskaffelser.</li>
     <li>Om den folkevalgte faktisk fratrådte ved behandlingen. Det står i møteprotokollene.</li>
     <li>Roller som er avsluttet, og ansatte i administrasjonen.</li></ul>
