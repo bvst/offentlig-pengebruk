@@ -127,7 +127,7 @@ export function analyser({ protokoller, folkevalgte, selskaper, alias = {}, kont
       const flat = `${sak.tittel}. ${sak.tekst}`.replace(/\s+/g, ' ');
       // Valg og oppnevninger er ikke omfattet av habilitetsreglene på samme måte (kommuneloven § 11-10 andre ledd).
       // Interpellasjoner, spørsmål og orienteringer har ingen part og holdes også utenfor.
-      if (/^(valg|suppleringsvalg|oppnevn|nyvalg|interpellasjon|spørsmål|grunngitt|begrunnet|orientering|referat|godkjenning av (innkalling|protokoll|møte))/i.test(sak.tittel)) continue;
+      if (/^(valg|suppleringsvalg|oppnevn|nyvalg|politisk representasjon|interpellasjon|spørsmål|grunngitt|begrunnet|orientering|referat|godkjenning av (innkalling|protokoll|møte))/i.test(sak.tittel)) continue;
       for (const { p, r, navnliste, visningsnavn, tilknytning } of roller) {
         const fullt = navnliste.map((navn) => navn.split(' ').map((d) => d.replace(/ae/g, '(?:ae|æ)').replace(/oe/g, '(?:oe|ø)').replace(/aa/g, '(?:aa|å)')).join('[^\\p{L}\\d]+')).join('|');
         const kort = (alias[r.orgnr] ?? []).map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
