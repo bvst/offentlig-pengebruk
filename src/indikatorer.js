@@ -51,6 +51,27 @@ export function lagIndikatorer({ folkevalgte, kontrakter, selskaper }) {
       });
     }
   }
+  // Mulig nærstående: en person med samme etternavn, som sitter i et privat foretak sammen med den folkevalgte,
+  // har ledende rolle hos en leverandør. Slektskapet er ikke bekreftet, så alvoret er alltid «uavklart».
+  for (const p of folkevalgte) {
+    const perSelskap = new Map();
+    for (const n of p.naerstaaende ?? []) for (const r of n.roller) {
+      if (!LEDENDE_ROLLER.has(r.rollekode) || !perLeverandor.for(p, r.orgnr).length) continue;
+      if (!perSelskap.has(r.orgnr)) perSelskap.set(r.orgnr, { roller: new Set(), felles: new Set() });
+      perSelskap.get(r.orgnr).roller.add(r.rolle.toLowerCase()); perSelskap.get(r.orgnr).felles.add(n.fellesOrgnr);
+    }
+    for (const [orgnr, v] of perSelskap) {
+      const kontr = perLeverandor.for(p, orgnr);
+      const selskap = selskaper[orgnr]?.navn ?? orgnr, felles = [...v.felles].map((o) => selskaper[o]?.navn ?? o).join(', ');
+      ut.push({
+        id: `naer-${p.id}-${orgnr}`, knr: p.knr, type: 'MULIG_NAERSTAAENDE', alvor: 'uavklart',
+        tittel: `Mulig nærstående av ${p.navn} har rolle i ${selskap}, som har fått kontrakt med kommunen`,
+        forklaring: `En person med samme etternavn som ${p.navn} (${p.verv || 'folkevalgt'}${p.parti ? ', ' + p.parti : ''}) er registrert som ${[...v.roller].join(', ')} i ${selskap}. De to har roller i samme foretak (${felles}), noe som kan tyde på slektskap, men slektskap står ikke i åpne registre og er ikke bekreftet. Selskapet står som vinner av ${kontr.length} kunngjort${kontr.length > 1 ? 'e' : ''} kontrakt${kontr.length > 1 ? 'er' : ''} der ${p.tidligere ? p.tidligereKommune + ' kommune' : 'kommunen'} er oppdragsgiver.`,
+        sporsmaal: 'Er de to i nær slekt eller gift, og ble habiliteten i så fall vurdert etter forvaltningsloven § 6 annet ledd da saker om selskapet ble behandlet?',
+        personId: p.id, orgnr, kontraktIder: kontr.map((k) => k.id),
+      });
+    }
+  }
   // Eierskap fra aksjonærregisteret: folkevalgt eier minst 5 % (direkte eller gjennom ett ledd) av en leverandør.
   for (const p of folkevalgte) {
     for (const e of p.eierskap ?? []) {

@@ -148,3 +148,15 @@ test('eierskap: direkte og gjennom holdingselskap, over flere år', async () => 
   assert.deepEqual(mine, [['000000601', 60, 2015, 2016, null], ['000000602', 24, 2015, 2016, '000000601']]);
   assert.deepEqual(e.kommunens, [{ orgnr: '000000603', selskap: 'Vann AS', andel: 0.51, fraAar: 2016, tilAar: 2016 }]);
 });
+
+test('mulig nærstående: alltid uavklart, bare ledende rolle hos leverandør, uten navn på den nærstående', () => {
+  const p = { id: 'p', knr: '9999', navn: 'Ola Testmann', verv: 'Kommunestyremedlem', roller: [], naerstaaende: [{ fellesOrgnr: '000000701', roller: [
+    { orgnr: '000000702', rolle: 'Daglig leder', rollekode: 'DAGL', identitet: 'sterk' },
+    { orgnr: '000000703', rolle: 'Revisor', rollekode: 'REVI', identitet: 'sterk' }] }] };
+  const kontrakter = [{ id: 'k1', knr: '9999', vinnere: [{ orgnr: '000000702' }] }, { id: 'k2', knr: '9999', vinnere: [{ orgnr: '000000703' }] }];
+  const ind = lagIndikatorer({ folkevalgte: [p], kontrakter, selskaper: { '000000701': { navn: 'Testmann Holding AS' }, '000000702': { navn: 'Bygg AS' } } });
+  assert.equal(ind.length, 1);
+  assert.deepEqual([ind[0].type, ind[0].alvor, ind[0].orgnr], ['MULIG_NAERSTAAENDE', 'uavklart', '000000702']);
+  assert.match(ind[0].forklaring, /Testmann Holding AS/);
+  assert.match(ind[0].forklaring, /ikke bekreftet/);
+});
