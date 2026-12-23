@@ -184,7 +184,9 @@ async function hent() {
         try {
           const protokoller = await hentProtokoller(kilde, { fra: fraProt, logg });
           const naaFolkevalgte = folkevalgte.filter((p) => !p.tidligere).map((p) => ({ ...p, roller: personer[p.id] ?? [] }));
-          const funn = analyser({ protokoller, folkevalgte: naaFolkevalgte, selskaper });
+          const alias = {};
+          for (const a of lesCsv(await readFile(path.join('data/innsendt', knr, 'alias.csv'), 'utf8').catch(() => ''))) if (a.orgnr && a.alias) (alias[a.orgnr] ??= []).push(a.alias);
+          const funn = analyser({ protokoller, folkevalgte: naaFolkevalgte, selskaper, alias });
           await skriv('protokoller.json', { hentet: naa, fra: fraProt, antall: protokoller.length, utvalg: [...new Set(protokoller.map((x) => x.utvalg))].sort(), ...funn });
           logg(`  ${protokoller.length} protokoller lest: ${funn.vurderinger.length} saker med protokollert habilitetsvurdering, ${funn.sakstreff.length} saker som nevner en virksomhet der en folkevalgt har rolle`);
         } catch (e) { logg(`  Møteprotokoller ble ikke lest: ${e.message}`); }

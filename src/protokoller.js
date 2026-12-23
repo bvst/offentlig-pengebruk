@@ -50,7 +50,13 @@ const firmanavn = (n) => normaliser(n).replace(/ (as|asa|sa|ans|da|ba|ks|if|kf|i
  * @param folkevalgte nåværende folkevalgte med roller
  * @param selskaper   oppslag orgnr -> { navn, slettedato }
  */
-export function analyser({ protokoller, folkevalgte, selskaper }) {
+// Ord som tyder på at virksomheten er part i saken eller at saken gjelder virksomheten direkte.
+const PARTSORD = /søknad|søker|tiltakshaver|forslagsstiller|klage|avtale|tilskudd|garanti|\blån\b|kjøp|salg|leie|vedtekt|eierskap|eiermelding|generalforsamling|fusjon|kapital|aksje|utbytte|dispensasjon|reguleringsplan|anbud|kontrakt|oppdrag|festeavtale|selvkost/i;
+
+/**
+ * @param alias valgfritt: { orgnr: ['EVAS', …] } – kortnavn som brukes i protokollene (skilles på store og små bokstaver)
+ */
+export function analyser({ protokoller, folkevalgte, selskaper, alias = {} }) {
   const telling = new Map();
   for (const p of folkevalgte) { const e = normaliser(p.etternavn).split(' ').at(-1); telling.set(e, (telling.get(e) ?? 0) + 1); }
   const unike = new Set([...telling].filter(([, n]) => n === 1).map(([e]) => e));
@@ -61,7 +67,7 @@ export function analyser({ protokoller, folkevalgte, selskaper }) {
     if (r.identitet !== 'sterk' || !PARTROLLER.has(r.rollekode) || !s?.navn || s.slettedato || s.slettet) continue;
     const navn = firmanavn(s.navn);
     // Partilag står som underskrift på forslag og interpellasjoner, og personnavn som foretaksnavn gir falske treff.
-    if (navn.length < 9 || navn.split(' ').length < 2 || navn.includes(normaliser(p.etternavn)) || /parti|bygdeliste|hoeyre$|venstre$|senterungdom/.test(navn)) continue;
+    if (navn.length < 9 || navn.split(' ').length < 2 || navn.includes(normaliser(p.etternavn)) || /parti|bygdeliste|hoeyre$|venstre$|senterungdom| (frp|sv|ap|krf|mdg|sp|h|v|r)$/.test(navn) || String(s.naeringskode ?? '').startsWith('94.92')) continue;
     roller.push({ p, r, navn, visningsnavn: s.navn });
   }
   const vurderinger = [], sakstreff = [];
@@ -103,22 +109,30 @@ export function analyser({ protokoller, folkevalgte, selskaper }) {
         personer: [...v.personer].map(([id, utfall]) => ({ id, utfall })) });
     }
     for (const sak of saker) {
-      const norm = ` ${normaliser(`${sak.tittel} ${sak.tekst}`)} `;
+      const flat = `${sak.tittel}. ${sak.tekst}`.replace(/\s+/g, ' ');
       // Valg og oppnevninger er ikke omfattet av habilitetsreglene på samme måte (kommuneloven § 11-10 andre ledd).
-      const valg = /^(valg|suppleringsvalg|oppnevn|nyvalg)\b/i.test(sak.tittel);
-      const tittelNorm = ` ${normaliser(sak.tittel)} `;
+      // Interpellasjoner, spørsmål og orienteringer har ingen part og holdes også utenfor.
+      if (/^(valg|suppleringsvalg|oppnevn|nyvalg|interpellasjon|spørsmål|grunngitt|begrunnet|orientering|referat|godkjenning av (innkalling|protokoll|møte))/i.test(sak.tittel)) continue;
       for (const { p, r, navn, visningsnavn } of roller) {
-        const pos = norm.indexOf(` ${navn} `);
-        if (pos < 0 || valg) continue;
-        const antallOmtaler = norm.split(` ${navn} `).length - 1, iTittel = tittelNorm.includes(` ${navn} `);
-        const egen = perSak.get(sak.nr)?.personer.get(p.id) ?? null;
-        // Hent setningen der virksomheten nevnes, fra originalteksten.
-        const flat = `${sak.tittel}. ${sak.tekst}`.replace(/\s+/g, ' ');
-        const treff = flat.match(new RegExp(navn.split(' ').map((d) => d.replace(/ae/g, '(?:ae|æ)').replace(/oe/g, '(?:oe|ø)').replace(/aa/g, '(?:aa|å)')).join('[^\\p{L}\\d]+'), 'iu'));
-        const omtale = treff ? flat.slice(Math.max(0, treff.index - 160), treff.index + treff[0].length + 120).trim() : null;
-        sakstreff.push({ ...felles, sak: sak.nr, tittel: sak.tittel, personId: p.id, orgnr: r.orgnr, selskap: visningsnavn, rolle: r.rolle, tilStede: tilStede.has(p.id), habilitet: egen, omtale, iTittel, antallOmtaler });
+        const fullt = navn.split(' ').map((d) => d.replace(/ae/g, '(?:ae|æ)').replace(/oe/g, '(?:oe|ø)').replace(/aa/g, '(?:aa|å)')).join('[^\\p{L}\\d]+');
+        const kort = (alias[r.orgnr] ?? []).map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        // Fullt navn søkes uten hensyn til store og små bokstaver; kortnavn (EVAS) må stå nøyaktig slik.
+        const reNavn = new RegExp(`(?<![\\p{L}\\d])(?:${fullt})(?![\\p{L}\\d])`, 'giu');
+        const reKort = kort.length ? new RegExp(`(?<![\\p{L}\\d])(?:${kort.join('|')})(?![\\p{L}\\d])`, 'gu') : null;
+        const finn = (t) => [...t.matchAll(reNavn), ...(reKort ? t.matchAll(reKort) : [])].sort((a, b) => a.index - b.index);
+        const funn = finn(flat);
+        if (!funn.length) continue;
+        const iTittel = finn(sak.tittel).length > 0;
+        // Står et partsord like ved omtalen, eller står virksomheten i tittelen, gjelder saken trolig virksomheten.
+        const vedPartsord = funn.some((m) => PARTSORD.test(flat.slice(Math.max(0, m.index - 120), m.index + m[0].length + 120)));
+        const m0 = funn.find((m) => PARTSORD.test(flat.slice(Math.max(0, m.index - 120), m.index + m[0].length + 120))) ?? funn[0];
+        sakstreff.push({ ...felles, sak: sak.nr, tittel: sak.tittel, personId: p.id, orgnr: r.orgnr, selskap: visningsnavn, rolle: r.rolle, tilStede: tilStede.has(p.id),
+          habilitet: perSak.get(sak.nr)?.personer.get(p.id) ?? null, omtale: flat.slice(Math.max(0, m0.index - 160), m0.index + m0[0].length + 140).trim(),
+          iTittel, antallOmtaler: funn.length, gjelderVirksomheten: iTittel || (vedPartsord && funn.length >= 2) });
       }
     }
   }
+  // Er personen erklært inhabil overfor samme virksomhet i andre saker, er det et holdepunkt for at det samme burde skjedd her.
+  for (const t of sakstreff) t.inhabilIAndreSaker = sakstreff.filter((x) => x.personId === t.personId && x.orgnr === t.orgnr && x.habilitet === 'inhabil').length;
   return { vurderinger, sakstreff };
 }

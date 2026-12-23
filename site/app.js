@@ -458,9 +458,10 @@ function vurderingKort(v) {
     ${navn.length ? `<p class="meta">Folkevalgte som er nevnt: ${navn.join(', ')}</p>` : ''}
     <p class="meta">Kilde: ${lenke(v.url, 'Møteprotokollen (PDF)')}</p></li>`;
 }
-function sakstreffRad(t) {
+function sakstreffRad(t, holdepunkt = false) {
   const p = person(t.personId);
-  const status = t.habilitet === 'inhabil' ? 'Erklært inhabil eller fratrådte' : t.habilitet ? PROTUTFALL[t.habilitet] : t.tilStede ? '<span class="brikke">Møtte, ingen vurdering protokollert</span>' : 'Står ikke som møtt';
+  let status = t.habilitet === 'inhabil' ? 'Erklært inhabil eller fratrådte' : t.habilitet ? PROTUTFALL[t.habilitet] : t.tilStede ? (t.gjelderVirksomheten ? '<span class="brikke">Møtte, ingen vurdering protokollert</span>' : 'Møtte; virksomheten bare omtalt') : 'Står ikke som møtt';
+  if (holdepunkt) status = [t.iTittel ? 'Virksomheten står i sakstittelen' : `Virksomheten er nevnt ${t.antallOmtaler} ganger`, t.inhabilIAndreSaker ? `<strong>protokollert inhabil i ${t.inhabilIAndreSaker} andre sak${t.inhabilIAndreSaker > 1 ? 'er' : ''} om samme virksomhet</strong>` : null].filter(Boolean).join('; ') + (t.omtale ? `<br><span class="meta">«… ${esc(t.omtale)} …»</span>` : '');
   return `<tr><td style="white-space:nowrap">${dato(t.dato)}</td><td>${esc(t.utvalg)}<br><span class="meta">Sak ${esc(t.sak)}: ${lenke(t.url, t.tittel || 'protokoll')}</span></td><td>${p ? `<a href="#/folkevalgt/${encodeURIComponent(p.id)}">${esc(p.navn)}</a>` : ''}</td><td>${brreg(t.orgnr, t.selskap)}<br><span class="meta">${esc(String(t.rolle).toLowerCase())}</span></td><td>${status}</td></tr>`;
 }
 visninger.moter = () => {
@@ -470,7 +471,11 @@ visninger.moter = () => {
   if (!k.protokoller?.antall) return `<h1>Møter</h1>${tom('Møteprotokollene er ikke lest for denne kommunen ennå.')}`;
   return `<h1>Møter</h1>
   <p class="ingress">${k.protokoller.antall} møteprotokoller siden ${dato(k.protokoller.fra)} er lest maskinelt. Her står det som er protokollert om habilitet, og saker som nevner en virksomhet der en folkevalgt har en rolle som gjør vedkommende inhabil når virksomheten er part.</p>
-  <h2>Saker som nevner en virksomhet der en folkevalgt har rolle (${s.length})</h2>
+  ${(() => { const u = s.filter((t) => t.tilStede && !t.habilitet && t.gjelderVirksomheten);
+    return `<h2>Møtte i sak om virksomhet de har rolle i, uten protokollert habilitetsvurdering (${u.length})</h2>
+    ${u.length ? `<div class="tabell"><table><thead><tr><th>Dato</th><th>Møte og sak</th><th>Folkevalgt</th><th>Virksomhet</th><th>Holdepunkt</th></tr></thead><tbody>${u.map((t) => sakstreffRad(t, true)).join('')}</tbody></table></div>
+    <p class="liten">Her burde habiliteten trolig vært vurdert: saken ser ut til å gjelde virksomheten, den folkevalgte står som møtt, og protokollen sier ingenting om habilitet for vedkommende. Det er et maskinelt treff. Les protokollen før du konkluderer.</p>` : tom('Ingen slike saker funnet i protokollene som er lest.')}`; })()}
+  <h2>Alle saker som nevner en virksomhet der en folkevalgt har rolle (${s.length})</h2>
   ${s.length ? `<div class="tabell"><table><thead><tr><th>Dato</th><th>Møte og sak</th><th>Folkevalgt</th><th>Virksomhet</th><th>Habilitet i protokollen</th></tr></thead><tbody>${s.map(sakstreffRad).join('')}</tbody></table></div>
   <p class="liten">At en virksomhet er nevnt i en sak, betyr ikke at den er part. «Møtte» betyr at navnet står i frammøtelisten først i protokollen.</p>` : tom('Ingen slike saker funnet.')}
   <h2>Protokollerte habilitetsvurderinger (${v.length})</h2>

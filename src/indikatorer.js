@@ -99,8 +99,8 @@ export function lagIndikatorer({ folkevalgte, kontrakter, selskaper }) {
 export function lagProtokollindikatorer({ folkevalgte, sakstreff = [] }) {
   const grupper = new Map();
   for (const t of sakstreff) {
-    // Bare saker der virksomheten står i tittelen eller er nevnt flere ganger; en enkelt omtale i et innlegg er for svakt.
-    if (!t.tilStede || t.habilitet || !(t.iTittel || t.antallOmtaler >= 3)) continue;
+    // Bare saker som trolig gjelder virksomheten; en enkelt omtale i et innlegg er for svakt.
+    if (!t.tilStede || t.habilitet || !t.gjelderVirksomheten) continue;
     const n = `${t.personId}|${t.orgnr}`;
     if (!grupper.has(n)) grupper.set(n, []);
     grupper.get(n).push(t);
@@ -112,9 +112,10 @@ export function lagProtokollindikatorer({ folkevalgte, sakstreff = [] }) {
     treff.sort((a, b) => String(b.dato).localeCompare(String(a.dato)));
     const t = treff[0], no = (d) => String(d).split('-').reverse().join('.');
     ut.push({
-      id: `prot-${p.id}-${t.orgnr}`, knr: p.knr, type: 'SAK_UTEN_HABILITETSVURDERING', alvor: 'uavklart',
-      tittel: `${p.navn} møtte i ${treff.length === 1 ? 'en sak' : `${treff.length} saker`} som nevner ${t.selskap}, uten protokollert habilitetsvurdering`,
+      id: `prot-${p.id}-${t.orgnr}`, knr: p.knr, type: 'SAK_UTEN_HABILITETSVURDERING', alvor: t.inhabilIAndreSaker || treff.some((x) => x.iTittel) ? 'middels' : 'uavklart',
+      tittel: `${p.navn} møtte i ${treff.length === 1 ? 'en sak' : `${treff.length} saker`} om ${t.selskap}, uten protokollert habilitetsvurdering`,
       forklaring: `${p.navn} er registrert som ${String(t.rolle).toLowerCase()} i ${t.selskap}. Virksomheten er nevnt i ${treff.slice(0, 5).map((x) => `sak ${x.sak} i ${x.utvalg} ${no(x.dato)}`).join(', ')}${treff.length > 5 ? ` og ${treff.length - 5} til` : ''}. ${p.navn} står som møtt, og protokollen viser ingen habilitetsvurdering for vedkommende i ${treff.length === 1 ? 'saken' : 'sakene'}. At virksomheten er nevnt, betyr ikke nødvendigvis at den er part i saken. Treffet er gjort maskinelt i protokollteksten.`
+        + (t.inhabilIAndreSaker ? ` I ${t.inhabilIAndreSaker} andre sak${t.inhabilIAndreSaker > 1 ? 'er' : ''} som nevner samme virksomhet, er ${p.navn} protokollert som inhabil eller fratrådt.` : '')
         + (t.omtale ? ` Utdrag: «… ${t.omtale} …»` : ''),
       sporsmaal: 'Var virksomheten part i saken, og burde habiliteten i så fall vært vurdert og protokollert?',
       synligFra: treff.at(-1).dato, personId: p.id, orgnr: t.orgnr, kontraktIder: [],
