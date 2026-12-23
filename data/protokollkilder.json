@@ -1,6 +1,15 @@
 {
-  "_om": "Hvor kommunene publiserer møteprotokoller. Elements Publikum (JSON) og 360 opengov (HTML). Protokoller for kontrollutvalg ligger andre steder og er ikke med.",
-  "3332": { "type": "elements", "base": "https://prod02.elementscloud.no/publikum", "tenant": "964962766_PROD-964962766" },
+  "1144": { "type": "opengov", "base": "https://opengov.360online.com", "sti": "/Meetings/KVITSOY", "periode": "2023 - 2027" },
+  "1151": { "type": "opengov", "base": "https://opengov.360online.com", "sti": "/Meetings/utsira", "periode": "2023 - 2027" },
+  "1816": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "940651034_PROD-940651034" },
+  "1835": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "940192692_PROD-940192692" },
+  "1856": { "type": "elements", "base": "https://prod02.elementscloud.no/publikum", "tenant": "945037687_PROD-945037687" },
+  "3205": { "type": "opengov", "base": "https://opengov.360online.com", "sti": "/Meetings/LILLESTROMKOM", "periode": "2023 - 2027" },
   "3224": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "952540556" },
-  "3205": { "type": "opengov", "base": "https://opengov.360online.com", "sti": "/Meetings/LILLESTROMKOM", "periode": "2023 - 2027" }
+  "3332": { "type": "elements", "base": "https://prod02.elementscloud.no/publikum", "tenant": "964962766_PROD-964962766" },
+  "4629": { "type": "elements", "base": "https://prod02.elementscloud.no/publikum", "tenant": "964969302_prod-964969302" },
+  "4633": { "type": "elements", "base": "https://prod02.elementscloud.no/publikum", "tenant": "944041036_prod-944041036" },
+  "5043": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "974766183" },
+  "5052": { "type": "elements", "base": "https://prod01.elementscloud.no/publikum", "tenant": "944484574_PROD-944484574" },
+  "_om": "Hvor kommunene publiserer møteprotokoller. Elements Publikum (JSON) og 360 opengov (HTML). Protokoller for kontrollutvalg ligger andre steder og er ikke med."
 }

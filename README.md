@@ -13,7 +13,10 @@ Innsynsløsning som viser mulige interessekonflikter og dokumenterte regelbrudd 
    lånegjeld, investeringer og utgifter per tjenesteområde, sammenlignet med landet og KOSTRA-gruppen.
 5. **Lovpålagte oppgaver:** Menons kartlegging av hvor godt kommunene oppfylte et utvalg lovkrav i 2020.
 
-Pilotkommuner: Sigdal (3332), Lillestrøm (3205) og Rælingen (3224).
+Kommuner som er lagt inn: pilotene Sigdal (3332), Lillestrøm (3205) og Rælingen (3224), og de ti minste
+kommunene etter folketall: Utsira (1151), Modalen (4629), Røyrvik (5043), Træna (1835), Røst (1856),
+Vevelstad (1816), Fedje (4633), Kvitsøy (1144), Leka (5052) og Værøy (1857). Nye kommuner legges inn
+fra de minste og oppover, se «Legge inn en ny kommune».
 
 ## Bruk
 
@@ -49,6 +52,28 @@ Se `data/innsendt/LESMEG.md`.
   `LESMEG.md` i mappen). Gir eierskap direkte og gjennom holdingselskap. Filene sjekkes ikke inn.
   Importen er skrevet etter Skatteetatens feltbeskrivelse og er ikke prøvd mot en ekte fil ennå.
 - `data/innsendt/saker/*.json` – dokumenterte saker. Byggingen stopper hvis en sak mangler kilde.
+
+## Legge inn en ny kommune
+
+1. Lag `data/innsendt/<knr>/folkevalgte.csv` med dagens kommunestyre fra kommunens side eller
+   innsynsløsningens medlemsliste. Fødselsår hentes fra valgstyrets møtebok for 2023 (punkt E2.2
+   «Valgte representanter») eller de godkjente listeforslagene. De ligger som regel som vedlegg til
+   det konstituerende kommunestyremøtet eller valgstyrets møter.
+2. Bruker kommunen Elements Publikum eller 360 opengov, legg den inn i `data/protokollkilder.json`.
+3. Kjør `npm run hent -- --kommune <knr>` og `npm run bygg`. Rådataene i `data/raa/` sjekkes ikke inn,
+   så byggingen trenger rådata for alle kommunene som skal være med.
+
+Kjente hull i de ti minste kommunene (desember 2026):
+
+- Utsira og Fedje: fødselsår er ikke funnet i åpne valgdokumenter, så roller kobles bare på navn.
+  Utsira har 10 av 11 medlemmer; det er ikke protokollert hvem som rykket opp etter Lyndsay Patricia Nilsen.
+- Værøy: bruker ACOS Innsyn, som løsningen ikke leser, så møteprotokollene er ikke med. Hvem som er
+  varaordfører nå, er ikke funnet.
+- Røyrvik: Lars Arne Krukhaug er ført som fast medlem etter sak PS 105/26 (fritak for Hege Grøndal).
+  Vedtaket er unntatt offentlighet, så det er uklart om fritaket er varig.
+- Leka: Otto Husby Larsen står som uavhengig i protokollen 10.12.2026, men under Senterpartiet på
+  kommunens side. Han er ført under Senterpartiet.
+- Røyrvik, Røst, Leka, Værøy, Kvitsøy og Træna: fødselsårene er lest for hånd fra skannede dokumenter.
 
 ## Prinsipper
 
