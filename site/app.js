@@ -281,6 +281,8 @@ function lagNett() {
     for (const r of p.andre ?? []) { if (kommunale.has(r.orgnr)) continue; foretak(r.orgnr); kant(id, 'o:' + r.orgnr, r.rolle.toLowerCase(), r.identitet !== 'sterk'); }
   }
   for (const [orgnr, n] of leverandor) if (noder.has('o:' + orgnr)) kant('k', 'o:' + orgnr, `${n} kunngjort${n > 1 ? 'e' : ''} kontrakt${n > 1 ? 'er' : ''}`);
+  // Foretak som en indikator peker på, skal alltid vises, også når bare én person er knyttet til dem.
+  const flagget = new Set(iKommune(data.indikatorer).map((i) => i.orgnr).filter(Boolean));
   // Beskjær: behold bare noder som binder noe sammen (ellers blir bildet en liste over alle roller).
   let endret = true;
   const grad = () => { const g = new Map(); for (const e of kanter.values()) { g.set(e.a, (g.get(e.a) ?? 0) + 1); g.set(e.b, (g.get(e.b) ?? 0) + 1); } return g; };
@@ -289,7 +291,7 @@ function lagNett() {
     const g = grad();
     for (const n of [...noder.values()]) {
       const d = g.get(n.id) ?? 0;
-      const behold = n.type === 'kommune' || n.type === 'kommunalt' || d >= 2;
+      const behold = n.type === 'kommune' || n.type === 'kommunalt' || d >= 2 || (n.orgnr && flagget.has(n.orgnr));
       if (!behold) { noder.delete(n.id); for (const [key, e] of kanter) if (e.a === n.id || e.b === n.id) kanter.delete(key); endret = true; }
     }
   }
@@ -435,7 +437,7 @@ visninger.forbindelser = () => {
   if (!nett.nb.has(st.node)) st.node = [...nett.synlige].sort((a, b) => (b.type === 'folkevalgt') - (a.type === 'folkevalgt') || nett.grad(b.id) - nett.grad(a.id) || etterNavn(a, b))[0].id;
   const fokus = st.modus !== 'alle';
   return `<h1>Forbindelser</h1>
-  <p class="ingress">Personer og virksomheter som er knyttet sammen gjennom verv, roller og eierskap. Bare det som binder minst to andre sammen, er tatt med. Velg et navn for å se hva det er knyttet til, og hvem andre som er knyttet til det samme.</p>
+  <p class="ingress">Personer og virksomheter som er knyttet sammen gjennom verv, roller og eierskap. Bare det som binder minst to andre sammen, eller som en indikator peker på, er tatt med. Velg et navn for å se hva det er knyttet til, og hvem andre som er knyttet til det samme.</p>
   <div class="filter" role="group" aria-label="Visning"><button type="button" data-modus="fokus" aria-pressed="${fokus}">Én om gangen</button><button type="button" data-modus="alle" aria-pressed="${!fokus}">Hele nettet (${nett.synlige.length})</button></div>
   <div class="graf-tegn">${TYPER.filter((t) => nett.synlige.some((x) => x.type === t)).map((t) => `<span>${ikon({ type: t })}${esc(NODETYPE[t])}</span>`).join('')}<span><svg width="26" height="16" aria-hidden="true"><line x1="1" y1="8" x2="25" y2="8" class="kant svak"/></svg>Kun navnetreff</span></div>
   ${fokus ? `<div class="forb"><div class="forb-liste" id="forb-liste" aria-label="Personer og virksomheter">${nodeListe()}</div>
