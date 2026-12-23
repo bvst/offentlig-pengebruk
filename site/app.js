@@ -219,7 +219,7 @@ const visninger = {
     <h2>Kommuneøkonomi</h2>
     <p>Regnskapstallene er hentet fra Statistisk sentralbyrås KOSTRA-tabeller og gjelder kommunekonsernet. Det er kommunens egne innrapporterte tall. Kommunen sammenlignes med landet uten Oslo og med sin KOSTRA-gruppe. Kommunenumre som er endret i fylkesreformene, følges bakover i tid. For kommuner som er slått sammen eller delt, vises bare tall fra og med endringen. Tallene sier ikke noe om enkeltutbetalinger eller hvem som har fått pengene. ROBEK-status er skrevet av for hånd fra departementets liste og gjelder datoen som står oppgitt.</p>
     <h2>Lovpålagte oppgaver</h2>
-    <p>Tallene er hentet fra Menon Economics' kartlegging «Ståa i norske kommuner», laget for Generalistkommuneutvalget. Menon har satt en terskel for hver indikator og regnet ut en indeks per område og samlet. Indeksen dekker bare lovkrav som kan måles med tilgjengelig statistikk, gjelder 2020, og oppdateres ikke.</p>
+    <p>Tallene er hentet fra Menon Economics' kartlegging «Ståa i norske kommuner», som lå til grunn for Generalistkommuneutvalgets arbeid, og fra Excel-modellen Menon laget for Kommunal- og distriktsdepartementet. Utvalgets analyser viste at lovoppfyllelsen henger sammen med sentralitet og innbyggertall: jo mindre og mer perifer kommune, desto lavere. God økonomi veier bare delvis opp. Derfor vises også hva som var forventet ut fra kommunens kjennetegn. Menon har satt en terskel for hver indikator og regnet ut en indeks per område og samlet. Indeksen dekker bare lovkrav som kan måles med tilgjengelig statistikk, gjelder 2020, og oppdateres ikke.</p>
     <h2>Møteprotokollene</h2>
     <p>Protokollene fra kommunestyret, formannskapet og utvalgene hentes fra kommunens innsynsløsning og leses maskinelt. Siden henter ut setninger om habilitet, og saker der en virksomhet er nevnt ved navn og en folkevalgt har en rolle i virksomheten. Det siste er et tekstsøk: virksomheten kan være nevnt uten å være part, forkortelser fanges ikke, og saker der virksomheten ikke er nevnt ved navn, oppdages ikke. Frammøte leses fra listen først i protokollen og fanger ikke opp at noen kom senere eller gikk tidligere.</p>
     <h2>Dette fanger siden ikke opp</h2>
@@ -599,7 +599,7 @@ visninger.lovkrav = () => {
   if (!l) return `<h1>Lovpålagte oppgaver</h1>${tom('Kartleggingen av lovpålagte oppgaver er ikke lagt inn for denne kommunen.')}`;
   const vurdering = (v) => (v == null ? '<span class="meta">Mangler data</span>' : v >= 0.9995 ? 'Oppfylt' : v <= 0.0005 ? '<span class="brikke">Ikke oppfylt</span>' : `Delvis, ${andel(v)}`);
   return `<h1>Lovpålagte oppgaver</h1>
-  <p class="ingress">Hvor godt ${esc(k.navn)} kommune oppfylte et utvalg lovkrav i ${l.aar}, slik Menon Economics målte det for Generalistkommuneutvalget. Kartleggingen bygger på indikatorer fra offentlig statistikk på ${l.sektorer.length} områder.</p>
+  <p class="ingress">Hvor godt ${esc(k.navn)} kommune oppfylte et utvalg lovkrav i ${l.aar}, slik Menon Economics målte det i kartleggingen som lå til grunn for Generalistkommuneutvalgets arbeid. Kartleggingen bygger på indikatorer fra offentlig statistikk på ${l.sektorer.length} områder.</p>
   <div class="merknad"><p><strong>Indeksen er ikke en dom over kommunen.</strong> Den viser hvordan kommunen kom ut på de lovkravene som lar seg måle med statistikk, ikke alle lovkrav. Tallene er fra ${l.aar} og kan være endret siden.</p></div>
   <div class="tall">
     <div><b>${andel(l.total)}</b><span>samlet lovoppfyllelse i ${l.aar}${l.total == null ? '<br>for lite data til en samlet indeks' : ''}</span></div>
@@ -616,7 +616,7 @@ visninger.lovkrav = () => {
   ${l.sektorer.map((s) => `<details class="graf-tabell"${s.indeks != null && s.indeks < 0.9995 ? ' open' : ''}><summary>${esc(s.navn)} (${andel(s.indeks)})</summary><div class="tabell"><table><thead><tr><th>Indikator</th><th>Menons vurdering</th><th>Datakilde</th></tr></thead><tbody>
   ${s.indikatorer.map((i) => `<tr><td>${esc(i.navn)}</td><td style="white-space:nowrap">${vurdering(i.verdi)}</td><td class="meta">${esc(i.kilde ?? '–')}</td></tr>`).join('')}
   </tbody></table></div></details>`).join('')}
-  <p class="liten">«Oppfylt» betyr at kommunen nådde terskelen Menon satte for indikatoren, også når indikatoren er formulert som et brudd. Kilde: ${lenke(l.kilde.url, l.kilde.tittel)}, laget for ${lenke(l.kilde.nou, 'Generalistkommuneutvalget (NOU 2023: 9)')}. Kartleggingen bruker kommuneinndelingen fra 2020.</p>`;
+  <p class="liten">«Oppfylt» betyr at kommunen nådde terskelen Menon satte for indikatoren, også når indikatoren er formulert som et brudd. Kilde: ${lenke(l.kilde.url, l.kilde.tittel)}, laget som grunnlag for ${lenke(l.kilde.nou, 'Generalistkommuneutvalget (NOU 2023: 9)')}. Tallene er hentet fra Excel-modellen Menon laget for Kommunal- og distriktsdepartementet. Der er en kodefeil rettet, så totalindeksen for 19 kommuner avviker marginalt fra vedlegg 4 i utvalgets rapport. Kartleggingen bruker kommuneinndelingen fra 2020.</p>`;
 };
 
 function tegn() {
