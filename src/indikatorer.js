@@ -90,3 +90,36 @@ export function lagIndikatorer({ folkevalgte, kontrakter, selskaper }) {
   const rang = { hoy: 0, middels: 1, uavklart: 2 };
   return ut.sort((a, b) => rang[a.alvor] - rang[b.alvor] || b.kontraktIder.length - a.kontraktIder.length);
 }
+
+/**
+ * Fra møteprotokollene: en sak nevner en virksomhet der en folkevalgt har en rolle som gjør vedkommende inhabil
+ * når virksomheten er part, den folkevalgte står som møtt, og protokollen viser ingen habilitetsvurdering for
+ * vedkommende i saken. At virksomheten er nevnt, betyr ikke at den er part, så alvoret er alltid «uavklart».
+ */
+export function lagProtokollindikatorer({ folkevalgte, sakstreff = [] }) {
+  const grupper = new Map();
+  for (const t of sakstreff) {
+    // Bare saker der virksomheten står i tittelen eller er nevnt flere ganger; en enkelt omtale i et innlegg er for svakt.
+    if (!t.tilStede || t.habilitet || !(t.iTittel || t.antallOmtaler >= 3)) continue;
+    const n = `${t.personId}|${t.orgnr}`;
+    if (!grupper.has(n)) grupper.set(n, []);
+    grupper.get(n).push(t);
+  }
+  const ut = [];
+  for (const treff of grupper.values()) {
+    const p = folkevalgte.find((x) => x.id === treff[0].personId);
+    if (!p) continue;
+    treff.sort((a, b) => String(b.dato).localeCompare(String(a.dato)));
+    const t = treff[0], no = (d) => String(d).split('-').reverse().join('.');
+    ut.push({
+      id: `prot-${p.id}-${t.orgnr}`, knr: p.knr, type: 'SAK_UTEN_HABILITETSVURDERING', alvor: 'uavklart',
+      tittel: `${p.navn} møtte i ${treff.length === 1 ? 'en sak' : `${treff.length} saker`} som nevner ${t.selskap}, uten protokollert habilitetsvurdering`,
+      forklaring: `${p.navn} er registrert som ${String(t.rolle).toLowerCase()} i ${t.selskap}. Virksomheten er nevnt i ${treff.slice(0, 5).map((x) => `sak ${x.sak} i ${x.utvalg} ${no(x.dato)}`).join(', ')}${treff.length > 5 ? ` og ${treff.length - 5} til` : ''}. ${p.navn} står som møtt, og protokollen viser ingen habilitetsvurdering for vedkommende i ${treff.length === 1 ? 'saken' : 'sakene'}. At virksomheten er nevnt, betyr ikke nødvendigvis at den er part i saken. Treffet er gjort maskinelt i protokollteksten.`
+        + (t.omtale ? ` Utdrag: «… ${t.omtale} …»` : ''),
+      sporsmaal: 'Var virksomheten part i saken, og burde habiliteten i så fall vært vurdert og protokollert?',
+      synligFra: treff.at(-1).dato, personId: p.id, orgnr: t.orgnr, kontraktIder: [],
+      kilder: treff.slice(0, 5).map((x) => ({ tittel: `Protokoll ${x.utvalg} ${no(x.dato)}`, url: x.url })),
+    });
+  }
+  return ut;
+}

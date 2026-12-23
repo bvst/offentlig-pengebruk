@@ -5,6 +5,8 @@ import { bygg, lesAlleFolkevalgte } from './bygg.js';
 import { finnKommunaleSelskaper, finnKommune, finnOrgnrForNavn, finnRollerIFil, hentEnhet, hentForetakIKommune, hentRollerForEnhet, lastNedRoller } from './kilder/brreg.js';
 import { hentKontrakter } from './kilder/doffin.js';
 import { hentSaker } from './kilder/kofa.js';
+import { hentProtokoller } from './kilder/protokoller.js';
+import { analyser } from './protokoller.js';
 import { finnSlettedeIKommune, hentHistorikk } from './kilder/kunngjoringer.js';
 import { finnEierskap, finnFiler } from './kilder/aksjonaerer.js';
 import { identitet, navnForenlig, normaliser } from './lib/navn.js';
@@ -169,6 +171,20 @@ async function hent() {
       } else if (knr === knrListe[0]) logg('Ingen aksjonærfiler i data/innsendt/aksjonaerer/ (se LESMEG.md der). Eierskap uten rolle fanges ikke opp.');
 
       for (const orgnr of new Set(Object.values(personer).flat().map((r) => r.orgnr))) selskaper[orgnr] ??= await hentEnhet(orgnr);
+
+      // Møteprotokoller: protokollerte habilitetsvurderinger, og saker som nevner en virksomhet der en folkevalgt har rolle.
+      const kilde = JSON.parse(await readFile('data/protokollkilder.json', 'utf8').catch(() => '{}'))[knr];
+      if (kilde && flagg('uten-protokoller', false) !== true) {
+        const fraProt = flagg('protokoller-fra', '2023-10-01');
+        logg(`Henter møteprotokoller siden ${fraProt} …`);
+        try {
+          const protokoller = await hentProtokoller(kilde, { fra: fraProt, logg });
+          const naaFolkevalgte = folkevalgte.filter((p) => !p.tidligere).map((p) => ({ ...p, roller: personer[p.id] ?? [] }));
+          const funn = analyser({ protokoller, folkevalgte: naaFolkevalgte, selskaper });
+          await skriv('protokoller.json', { hentet: naa, fra: fraProt, antall: protokoller.length, utvalg: [...new Set(protokoller.map((x) => x.utvalg))].sort(), ...funn });
+          logg(`  ${protokoller.length} protokoller lest: ${funn.vurderinger.length} saker med protokollert habilitetsvurdering, ${funn.sakstreff.length} saker som nevner en virksomhet der en folkevalgt har rolle`);
+        } catch (e) { logg(`  Møteprotokoller ble ikke lest: ${e.message}`); }
+      }
       for (const orgnr of Object.keys(selskaper)) if (!Object.values(personer).flat().some((r) => r.orgnr === orgnr) && !styrende.some((p) => p.andreRoller?.some((r) => r.orgnr === orgnr)) && !Object.values(eierskap).flat().some((e) => e.orgnr === orgnr) && !Object.values(naerstaaende).flat().some((n) => n.fellesOrgnr === orgnr || n.roller.some((r) => r.orgnr === orgnr))) delete selskaper[orgnr];
       logg(`Roller: ${Object.keys(personer).length} av ${folkevalgte.length} folkevalgte har registrerte roller (${Object.keys(selskaper).length} enheter totalt)`);
     }

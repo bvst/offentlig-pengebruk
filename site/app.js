@@ -8,6 +8,7 @@ const lenke = (url, tekst) => (/^https:\/\//.test(url ?? '') ? `<a href="${esc(u
 const ALVOR = {
   ROLLE_HOS_LEVERANDOR: { hoy: 'Ledende rolle hos leverandør', middels: 'Rolle hos leverandør', uavklart: 'Ubekreftet identitet' },
   EGET_FORETAK: { hoy: 'Annet foretak, samme adresse', middels: 'Annet foretak', uavklart: 'Ubekreftet' },
+  SAK_UTEN_HABILITETSVURDERING: { uavklart: 'Fra møteprotokoll, må kontrolleres' },
   MULIG_NAERSTAAENDE: { uavklart: 'Mulig nærstående, ubekreftet' },
   EIER_HOS_LEVERANDOR: { hoy: 'Eier hos leverandør', middels: 'Mindre eierandel hos leverandør' },
   FELLES_ETTERNAVN: { uavklart: 'Mulig slektskap' },
@@ -129,6 +130,8 @@ const visninger = {
     ${hab.vurderes.length ? `<p>Må vurderes konkret etter § 6 annet ledd (særegne forhold) hvis virksomheten er part i en sak:</p>${habilitetsliste(hab.vurderes, 'vurderes')}` : ''}
     ${hab.ubekreftet.length ? `<p>Ubekreftet. Treffet bygger bare på navn og må kontrolleres:</p>${habilitetsliste(hab.ubekreftet, 'ubekreftet')}` : ''}
     <p class="liten">Oversikten viser hvor vedkommende vil være inhabil, ikke at vedkommende har deltatt i en sak. Nærståendes interesser (ektefelle, slekt, nære venner) er ikke med. Kommuneloven § 11-10 gjør reglene gjeldende for folkevalgte.</p>
+    ${(() => { const mine = (data.sakstreff ?? []).filter((t) => t.personId === p.id), vv = (data.habilitetsvurderinger ?? []).filter((v) => (v.personer ?? []).some((x) => x.id === p.id));
+      return mine.length || vv.length ? `<h2>I møteprotokollene</h2>${mine.length ? `<div class="tabell"><table><thead><tr><th>Dato</th><th>Møte og sak</th><th>Folkevalgt</th><th>Virksomhet</th><th>Habilitet i protokollen</th></tr></thead><tbody>${mine.map(sakstreffRad).join('')}</tbody></table></div>` : ''}${vv.length ? `<ul class="liste">${vv.map(vurderingKort).join('')}</ul>` : ''}` : ''; })()}
     <h2>Registrerte roller</h2>
     ${p.roller.length ? `<div class="tabell"><table><thead><tr><th>Virksomhet</th><th>Rolle</th><th>Type</th><th>Sist endret</th><th>Identitet</th></tr></thead><tbody>
     ${p.roller.map((r) => { const s = selskap(r.orgnr); return `<tr><td>${brreg(r.orgnr, s.navn ?? r.orgnr)}</td><td>${esc(r.rolle)}</td><td>${esc(s.orgform ?? '–')}</td><td>${dato(r.sistEndret)}</td><td>${r.identitet === 'sterk' ? 'Navn og fødselsår stemmer' : '<span class="brikke">Kun navnetreff</span>'}</td></tr>`; }).join('')}
@@ -208,10 +211,12 @@ const visninger = {
     ${data.kommuner.filter((k) => (k.forgjengere ?? []).length).map((k) => `<p><strong>Kommunesammenslåing:</strong> ${esc(k.navn)} kommune ble opprettet ${dato(k.opprettet)} av ${k.forgjengere.map((f) => esc(f.navn)).join(', ')}. Kontrakter og klagesaker fra de tidligere kommunene er tatt med og merket med oppdragsgiveren. Selskaper og kunngjøringer er i Brønnøysundregistrene flyttet til den nye kommunen. Folkevalgte i de tidligere kommunestyrene er ikke med.</p>`).join('')}
     <h2>Habilitetsoversikten</h2>
     <p>For hver folkevalgt viser siden hvilke virksomheter vedkommende etter loven er inhabil overfor. Den som er innehaver, daglig leder eller medlem av styret i en virksomhet, er inhabil i saker der virksomheten er part. Det følger direkte av forvaltningsloven § 6 første ledd og krever ingen vurdering. Andre roller og aksjeeierskap må vurderes konkret etter § 6 annet ledd. Siden gjengir opplysninger fra offentlige registre og sier ikke at noen har deltatt i en sak de var inhabile i.</p>
+    <h2>Møteprotokollene</h2>
+    <p>Protokollene fra kommunestyret, formannskapet og utvalgene hentes fra kommunens innsynsløsning og leses maskinelt. Siden henter ut setninger om habilitet, og saker der en virksomhet er nevnt ved navn og en folkevalgt har en rolle i virksomheten. Det siste er et tekstsøk: virksomheten kan være nevnt uten å være part, forkortelser fanges ikke, og saker der virksomheten ikke er nevnt ved navn, oppdages ikke. Frammøte leses fra listen først i protokollen og fanger ikke opp at noen kom senere eller gikk tidligere.</p>
     <h2>Dette fanger siden ikke opp</h2>
     <ul><li>${data.kommuner.some((k) => (k.aksjonaeraar ?? []).length) ? 'Eierskap gjennom mer enn ett ledd, og interesser' : 'Aksjeeierskap uten rolle (aksjonærregisteret er ikke lagt inn), og interesser'} hos ektefelle, familie og nære venner.</li>
     <li>Kjøp under terskelverdi og faktiske utbetalinger – Doffin viser bare kunngjorte anskaffelser.</li>
-    <li>Om den folkevalgte faktisk fratrådte ved behandlingen. Det står i møteprotokollene.</li>
+    <li>Saker der virksomheten ikke er nevnt ved navn i protokollen, og vurderinger som bare står i saksframlegget.</li>
     <li>Roller som er avsluttet, og ansatte i administrasjonen.</li></ul>
     <h2>Feil og tilsvar</h2>
     <p>Den som er omtalt, har krav på å få rettet feil og komme med tilsvar. Meld fra til den som publiserer siden, så rettes opplysningene og tilsvaret tas inn.</p>
@@ -337,13 +342,44 @@ function velgNode(id) {
 document.addEventListener('click', (h) => { const g = h.target.closest?.('#graf .node'); if (g) velgNode(g.dataset.id); });
 document.addEventListener('keydown', (h) => { const g = h.target.closest?.('#graf .node'); if (g && (h.key === 'Enter' || h.key === ' ')) { h.preventDefault(); velgNode(g.dataset.id); } });
 
+// ---------- Møter: habilitet slik den står i møteprotokollene ----------
+const PROTUTFALL = { inhabil: 'Erklært inhabil eller fratrådte', habil: 'Erklært habil', vurdert: 'Habilitet omtalt' };
+function vurderingKort(v) {
+  const navn = (v.personer ?? []).map((x) => { const p = person(x.id); return p ? `<a href="#/folkevalgt/${encodeURIComponent(p.id)}">${esc(p.navn)}</a> <span class="meta">(${esc((PROTUTFALL[x.utfall] ?? x.utfall).toLowerCase())})</span>` : ''; }).filter(Boolean);
+  return `<li class="kort"><span class="brikke">${esc(PROTUTFALL[v.utfall] ?? v.utfall)}</span>
+    <h3>${esc(v.utvalg)} ${dato(v.dato)}${v.sak ? ` · sak ${esc(v.sak)}` : ''}</h3>
+    ${v.tittel ? `<p><strong>${esc(v.tittel)}</strong></p>` : ''}
+    <p>«${esc(v.tekst)}»</p>
+    ${navn.length ? `<p class="meta">Folkevalgte som er nevnt: ${navn.join(', ')}</p>` : ''}
+    <p class="meta">Kilde: ${lenke(v.url, 'Møteprotokollen (PDF)')}</p></li>`;
+}
+function sakstreffRad(t) {
+  const p = person(t.personId);
+  const status = t.habilitet === 'inhabil' ? 'Erklært inhabil eller fratrådte' : t.habilitet ? PROTUTFALL[t.habilitet] : t.tilStede ? '<span class="brikke">Møtte, ingen vurdering protokollert</span>' : 'Står ikke som møtt';
+  return `<tr><td style="white-space:nowrap">${dato(t.dato)}</td><td>${esc(t.utvalg)}<br><span class="meta">Sak ${esc(t.sak)}: ${lenke(t.url, t.tittel || 'protokoll')}</span></td><td>${p ? `<a href="#/folkevalgt/${encodeURIComponent(p.id)}">${esc(p.navn)}</a>` : ''}</td><td>${brreg(t.orgnr, t.selskap)}<br><span class="meta">${esc(String(t.rolle).toLowerCase())}</span></td><td>${status}</td></tr>`;
+}
+visninger.moter = () => {
+  const k = data.kommuner.find((x) => x.knr === st.knr);
+  const v = iKommune(data.habilitetsvurderinger ?? []).filter((x) => treff(x.utvalg, x.tittel, x.tekst, ...(x.personer ?? []).map((y) => person(y.id)?.navn))).sort((a, b) => String(b.dato).localeCompare(String(a.dato)));
+  const s = iKommune(data.sakstreff ?? []).filter((x) => treff(x.utvalg, x.tittel, x.selskap, person(x.personId)?.navn)).sort((a, b) => String(b.dato).localeCompare(String(a.dato)));
+  if (!k.protokoller?.antall) return `<h1>Møter</h1>${tom('Møteprotokollene er ikke lest for denne kommunen ennå.')}`;
+  return `<h1>Møter</h1>
+  <p class="ingress">${k.protokoller.antall} møteprotokoller siden ${dato(k.protokoller.fra)} er lest maskinelt. Her står det som er protokollert om habilitet, og saker som nevner en virksomhet der en folkevalgt har en rolle som gjør vedkommende inhabil når virksomheten er part.</p>
+  <h2>Saker som nevner en virksomhet der en folkevalgt har rolle (${s.length})</h2>
+  ${s.length ? `<div class="tabell"><table><thead><tr><th>Dato</th><th>Møte og sak</th><th>Folkevalgt</th><th>Virksomhet</th><th>Habilitet i protokollen</th></tr></thead><tbody>${s.map(sakstreffRad).join('')}</tbody></table></div>
+  <p class="liten">At en virksomhet er nevnt i en sak, betyr ikke at den er part. «Møtte» betyr at navnet står i frammøtelisten først i protokollen.</p>` : tom('Ingen slike saker funnet.')}
+  <h2>Protokollerte habilitetsvurderinger (${v.length})</h2>
+  ${v.length ? `<ul class="liste">${v.map(vurderingKort).join('')}</ul>` : tom('Ingen habilitetsvurderinger funnet i protokollene.')}
+  <p class="liten">Utvalg som er lest: ${esc((k.protokoller.utvalg ?? []).join(', '))}. Kontrollutvalget og protokoller unntatt offentlighet er ikke med. Teksten er hentet automatisk fra PDF-filer og kan være feil delt opp; les alltid protokollen.</p>`;
+};
+
 function tegn() {
   const [, navn = 'oversikt', arg] = location.hash.split('/');
   const vis = visninger[navn] ?? visninger.oversikt;
   $('#innhold').innerHTML = vis(arg ? decodeURIComponent(arg) : undefined);
   const ant = { indikatorer: iKommune(data.indikatorer).length, folkevalgte: iKommune(data.folkevalgte).length, selskaper: iKommune(data.kommunaleSelskaper).length, kontrakter: iKommune(data.kontrakter).length, saker: iKommune(data.saker).length };
   const aktiv = navn === 'folkevalgt' ? 'folkevalgte' : navn === 'selskap' ? 'selskaper' : visninger[navn] ? navn : 'oversikt';
-  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['metode', 'Metode']]
+  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['moter', 'Møter'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['metode', 'Metode']]
     .map(([id, t]) => `<a href="#/${id}"${id === aktiv ? ' aria-current="page"' : ''}>${t}${id in ant ? `<span class="ant">${ant[id]}</span>` : ''}</a>`).join('');
 }
 
@@ -361,7 +397,7 @@ async function start() {
   $('#kommune').addEventListener('change', (e) => { st.knr = e.target.value; st.kat = 'alle'; tegn(); });
   $('#sok').addEventListener('input', (e) => {
     st.q = e.target.value.trim();
-    if (st.q && !/^#\/(indikatorer|folkevalgte|selskaper|kontrakter|saker|forbindelser)$/.test(location.hash)) location.hash = '#/folkevalgte'; else tegn();
+    if (st.q && !/^#\/(indikatorer|folkevalgte|selskaper|kontrakter|saker|forbindelser|moter)$/.test(location.hash)) location.hash = '#/folkevalgte'; else tegn();
   });
   $('#innhold').addEventListener('click', (e) => { const k = e.target.closest('[data-kat]')?.dataset.kat; if (k) { st.kat = k; tegn(); } });
   addEventListener('hashchange', () => { tegn(); scrollTo(0, 0); });
