@@ -160,3 +160,49 @@ test('mulig nærstående: alltid uavklart, bare ledende rolle hos leverandør, u
   assert.match(ind[0].forklaring, /Testmann Holding AS/);
   assert.match(ind[0].forklaring, /ikke bekreftet/);
 });
+
+import { analyser, delISaker } from '../src/protokoller.js';
+import { lagProtokollindikatorer } from '../src/indikatorer.js';
+
+const PROTOKOLL = `Møteprotokoll
+Følgende medlemmer møtte:
+Ola Testmann        Medlem   Ap
+Kari Eksempel       Medlem   H
+
+PS 1/26      Godkjenning av innkalling
+PS 2/26      Tilskudd til Eksempelvik Bygg og Anlegg AS
+PS 3/26      Reguleringsplan for Nordlia
+
+PS 1/26 Godkjenning av innkalling
+Ordfører forutsatte at alle har vurdert egen habilitet.
+Vedtak: Godkjent. Rehabilitering av skolen ble nevnt.
+
+PS 2/26 Tilskudd til Eksempelvik Bygg og Anlegg AS
+Saken gjelder tilskudd på 2/3 av kostnaden.
+Vedtak: Eksempelvik Bygg og Anlegg AS gis tilskudd.
+
+PS 3/26 Reguleringsplan for Nordlia
+Kari Eksempel, H, ba om å få sin habilitet vurdert da hun er grunneier i området.
+Eksempel fratrådte møte. Kari Eksempel, H, ble erklært innhabil jfr. fvl. § 6 andre ledd.
+Vedtak: Planen vedtas.
+`;
+
+test('møteprotokoll: saker, habilitetsvurderinger og sak om virksomhet uten vurdering', () => {
+  const { saker, innledning } = delISaker(PROTOKOLL);
+  assert.deepEqual(saker.map((s) => s.nr), ['1/26', '2/26', '3/26']);
+  assert.match(innledning, /Ola Testmann/);
+  assert.match(saker[1].tekst, /2\/3 av kostnaden/); // en brøk er ikke en saksoverskrift
+  const folkevalgte = [
+    { id: 'ola', knr: '9999', navn: 'Ola Testmann', fornavn: 'Ola', etternavn: 'Testmann', roller: [{ orgnr: '000000801', rolle: 'Styremedlem', rollekode: 'MEDL', identitet: 'sterk' }] },
+    { id: 'kari', knr: '9999', navn: 'Kari Eksempel', fornavn: 'Kari', etternavn: 'Eksempel', roller: [] },
+    { id: 'per', knr: '9999', navn: 'Per Borte', fornavn: 'Per', etternavn: 'Borte', roller: [{ orgnr: '000000801', rolle: 'Daglig leder', rollekode: 'DAGL', identitet: 'sterk' }] },
+  ];
+  const selskaper = { '000000801': { navn: 'EKSEMPELVIK BYGG OG ANLEGG AS' } };
+  const r = analyser({ protokoller: [{ id: 'm1', utvalg: 'Kommunestyret', dato: '2026-03-01', url: 'https://eksempel.invalid/p.pdf', tekst: PROTOKOLL }], folkevalgte, selskaper });
+  // Standardsetningen i sak 1 og ordet «rehabilitering» teller ikke.
+  assert.deepEqual(r.vurderinger.map((v) => [v.sak, v.utfall, v.personer]), [['3/26', 'inhabil', [{ id: 'kari', utfall: 'inhabil' }]]]);
+  assert.deepEqual(r.sakstreff.map((t) => [t.personId, t.sak, t.tilStede, t.habilitet, t.iTittel]), [['ola', '2/26', true, null, true], ['per', '2/26', false, null, true]]);
+  const ind = lagProtokollindikatorer({ folkevalgte, sakstreff: r.sakstreff });
+  assert.equal(ind.length, 1); // bare den som møtte
+  assert.deepEqual([ind[0].type, ind[0].alvor, ind[0].personId], ['SAK_UTEN_HABILITETSVURDERING', 'uavklart', 'ola']);
+});

@@ -69,6 +69,18 @@ site/            nettsiden (HTML, CSS, JS uten byggesteg)
 data/demo/       oppdiktede demodata
 ```
 
+## Møteprotokoller
+
+`npm run hent` leser også møteprotokollene for kommuner som står i `data/protokollkilder.json`
+(Elements Publikum og 360 opengov). Det krever programmet `pdftotext` (poppler-utils). Bruk
+`--uten-protokoller` for å hoppe over, og `--protokoller-fra 2023-10-01` for å endre startdato.
+Løsningen henter ut protokollerte habilitetsvurderinger og saker som nevner en virksomhet der en
+folkevalgt har rolle. Dette er tekstsøk i PDF-er og må alltid kontrolleres mot protokollen.
+
+Tidligere kommunestyrer (f.eks. før en sammenslåing) legges i
+`data/innsendt/<knr>/folkevalgte-tidligere.csv` med kolonnene `kommune` og `periode` i tillegg.
+Listene for Skedsmo og Fet 2015–2019 er ufullstendige og bygger på sekundære kilder.
+
 ## Publisering på GitHub Pages
 
 `.github/workflows/pages.yml` publiserer mappen `site/` når `main` endres. Slå på Pages under
