@@ -113,3 +113,38 @@ test('selskapsindikatorer: eget foretak på samme adresse, felles etternavn, og 
   const ind = lagSelskapsindikatorer({ kommunaleSelskaper: [sel], selskaper });
   assert.deepEqual(ind.map((i) => [i.type, i.alvor, i.synligFra]), [['EGET_FORETAK', 'hoy', '2003-01-01'], ['EGET_FORETAK', 'middels', '2011-01-01'], ['FELLES_ETTERNAVN', 'uavklart', '2011-01-01']]);
 });
+
+import { writeFile, mkdtemp } from 'node:fs/promises';
+import os from 'node:os';
+import nodePath from 'node:path';
+import { eierIdentitet, finnEierskap, tolkHode } from '../src/kilder/aksjonaerer.js';
+
+test('aksjonærfil: kolonner kjennes igjen med og uten overskrifter', () => {
+  const h = tolkHode('Orgnr;Selskap;Aksjeklasse;Navn aksjonær;Fødselsår/orgnr;Postnr/sted;Antall aksjer;Antall aksjer selskap');
+  assert.deepEqual([h.skille, h.harHode, h.k.navn, h.k.fodt, h.k.antall, h.k.total], [';', true, 3, 4, 6, 7]);
+  const u = tolkHode('000000501;Bygg AS;Ordinære aksjer;TESTMANN OLA;1968;9999 EKSEMPELVIK;NO;50;100');
+  assert.deepEqual([u.harHode, u.k.antall, u.k.total], [false, 7, 8]);
+  assert.throws(() => tolkHode('a;b;c'), /Kjenner ikke igjen/);
+});
+
+test('aksjeeier: navn i vilkårlig rekkefølge, fødselsår må stemme', () => {
+  const p = { fornavn: 'Ola', etternavn: 'Testmann', fodselsaar: '1968' };
+  assert.equal(eierIdentitet(p, 'TESTMANN OLA', '1968'), 'sterk');
+  assert.equal(eierIdentitet(p, 'OLA PETTER TESTMANN', '1968'), 'sterk');
+  assert.equal(eierIdentitet(p, 'TESTMANN OLA', '1970'), null);
+  assert.equal(eierIdentitet(p, 'TESTMANN KARI', '1968'), null);
+  assert.equal(eierIdentitet({ fornavn: 'Ola Petter', etternavn: 'Testmann', fodselsaar: '1968' }, 'OLA JOHAN TESTMANN', '1968'), null);
+  assert.equal(eierIdentitet({ fornavn: 'Ola', etternavn: 'Testmann' }, 'TESTMANN OLA', '1968'), 'svak');
+});
+
+test('eierskap: direkte og gjennom holdingselskap, over flere år', async () => {
+  const dir = await mkdtemp(nodePath.join(os.tmpdir(), 'aksj-'));
+  const hode = 'Orgnr;Selskap;Aksjeklasse;Navn aksjonær;Fødselsår/orgnr;Postnr/sted;Antall aksjer;Antall aksjer selskap\n';
+  await writeFile(nodePath.join(dir, 'a-2015.csv'), hode + '000000601;Testmann Holding AS;A;TESTMANN OLA;1968;9999 X;50;100\n000000602;Handel AS;A;TESTMANN HOLDING AS;000000601;9999 X;40;100\n');
+  await writeFile(nodePath.join(dir, 'a-2016.csv'), hode + '000000601;Testmann Holding AS;A;TESTMANN OLA;1968;9999 X;50;100\n000000601;Testmann Holding AS;B;TESTMANN OLA;1968;9999 X;10;100\n000000602;Handel AS;A;TESTMANN HOLDING AS;000000601;9999 X;40;100\n000000603;Vann AS;A;EKSEMPELVIK KOMMUNE;000000000;9999 X;51;100\n000000602;Handel AS;A;TESTMANN OLA;1990;9999 X;60;100\n');
+  const filer = [{ fil: nodePath.join(dir, 'a-2015.csv'), aar: 2015 }, { fil: nodePath.join(dir, 'a-2016.csv'), aar: 2016 }];
+  const e = await finnEierskap(filer, { personer: [{ id: 'p', fornavn: 'Ola', etternavn: 'Testmann', fodselsaar: '1968' }], kommuneOrgnr: '000000000' });
+  const mine = e.personer.get('p').map((x) => [x.orgnr, Math.round(x.andel * 100), x.fraAar, x.tilAar, x.via?.orgnr ?? null]);
+  assert.deepEqual(mine, [['000000601', 60, 2015, 2016, null], ['000000602', 24, 2015, 2016, '000000601']]);
+  assert.deepEqual(e.kommunens, [{ orgnr: '000000603', selskap: 'Vann AS', andel: 0.51, fraAar: 2016, tilAar: 2016 }]);
+});

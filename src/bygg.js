@@ -42,9 +42,10 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     const kommunale = await lesJson(path.join(raa, knr, 'kommunaleSelskaper.json'), { selskaper: [] });
     fulleSelskaper.push(...kommunale.selskaper);
     const folkevalgte = await lesFolkevalgte(path.join(rot, 'innsendt', knr, 'folkevalgte.csv'), knr);
-    for (const p of folkevalgte) p.roller = roller.personer[p.id] ?? [];
+    const eier = await lesJson(path.join(raa, knr, 'eierskap.json'), { personer: {}, aar: [] });
+    for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; }
     Object.assign(data.selskaper, roller.selskaper);
-    data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, harFolkevalgtliste: folkevalgte.length > 0 });
+    data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], harFolkevalgtliste: folkevalgte.length > 0 });
     data.folkevalgte.push(...folkevalgte);
     data.kontrakter.push(...kontrakter.kontrakter);
     data.saker.push(...kofa.saker.map((s) => ({

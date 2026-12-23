@@ -18,6 +18,7 @@ Krever Node 22 eller nyere. Ingen avhengigheter å installere.
 
 ```bash
 npm run hent -- --kommune 3332,3205,3224   # henter kontrakter, KOFA-saker og roller
+npm run hent -- --kommune 3332 --slettede   # tar også med roller i oppløste/slettede selskaper (tregt i store kommuner)
 npm run bygg                               # lager site/data/data.json
 npm start                                  # http://localhost:8080
 npm test
@@ -36,6 +37,9 @@ Se `data/innsendt/LESMEG.md`.
   kandidatlister med fødselsår for 2023 på valg.no, som kan brukes som kilde.
 - `data/innsendt/<knr>/selskaper.csv` – kommunalt eide selskaper som ikke finnes automatisk, for
   eksempel slettede selskaper (`orgnr;navn;eierandel;kilde`).
+- `data/innsendt/aksjonaerer/*.csv` – uttrekk fra Skatteetatens aksjonærregister (bestilles, se
+  `LESMEG.md` i mappen). Gir eierskap direkte og gjennom holdingselskap. Filene sjekkes ikke inn.
+  Importen er skrevet etter Skatteetatens feltbeskrivelse og er ikke prøvd mot en ekte fil ennå.
 - `data/innsendt/saker/*.json` – dokumenterte saker. Byggingen stopper hvis en sak mangler kilde.
 
 ## Prinsipper

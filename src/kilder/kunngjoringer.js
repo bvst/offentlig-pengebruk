@@ -71,3 +71,17 @@ export function perioder(hendelser, slutt = null) {
   for (const p of aapne.values()) ferdige.push({ ...p, til: slutt });
   return { roller: ferdige.sort((a, b) => a.fra.localeCompare(b.fra)), adresser };
 }
+
+/** Selskaper i kommunen som er kunngjort oppløst eller slettet siden år 2000 (org.nr., navn og dato). */
+export async function finnSlettedeIKommune(knr) {
+  const idag = new Date().toLocaleDateString('nb-NO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const html = avkod(await hentTekst(`${BASE}/kombisok.jsp?datoFra=01.01.2000&datoTil=${idag}&id_region=0&id_fylke=0&id_kommune=${knr}&id_niva1=3&id_bransje1=0`, { koding: 'latin1', takt: 400 }, 24 * 7) ?? '');
+  const ut = new Map();
+  for (const m of html.matchAll(/<td><p>([^<]+?)\s*<\/p><\/td>\s*<td>[^<]*<\/td>\s*<td nowrap>\s*([\d ]{9,12})[\s\S]{0,700}?<p>(\d\d\.\d\d\.\d{4})<\/p>[\s\S]{0,400}?hent_en\.jsp[^>]*>\s*([^<]+)/g)) {
+    const orgnr = m[2].replace(/\D/g, '');
+    const e = ut.get(orgnr) ?? { orgnr, navn: m[1].trim(), slettet: null };
+    if (/sletting/i.test(m[4]) && (!e.slettet || isoDato(m[3]) > e.slettet)) e.slettet = isoDato(m[3]);
+    ut.set(orgnr, e);
+  }
+  return [...ut.values()];
+}

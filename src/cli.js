@@ -5,7 +5,9 @@ import { bygg, lesFolkevalgte } from './bygg.js';
 import { finnKommunaleSelskaper, finnKommune, finnOrgnrForNavn, finnRollerIFil, hentEnhet, hentForetakIKommune, hentRollerForEnhet, lastNedRoller } from './kilder/brreg.js';
 import { hentKontrakter } from './kilder/doffin.js';
 import { hentSaker } from './kilder/kofa.js';
-import { hentHistorikk } from './kilder/kunngjoringer.js';
+import { finnSlettedeIKommune, hentHistorikk } from './kilder/kunngjoringer.js';
+import { finnEierskap, finnFiler } from './kilder/aksjonaerer.js';
+import { navnForenlig } from './lib/navn.js';
 import { lesCsv } from './lib/csv.js';
 import { personerISelskap } from './selskaper.js';
 
@@ -15,7 +17,7 @@ const logg = (m) => console.log(m);
 
 async function hent() {
   const knrListe = String(flagg('kommune', '')).split(',').map((s) => s.trim()).filter(Boolean);
-  if (!knrListe.length || knrListe.some((k) => !/^\d{4}$/.test(k))) throw new Error('Bruk: npm run hent -- --kommune 5001[,0301] [--fra 2019-01-01]');
+  if (!knrListe.length || knrListe.some((k) => !/^\d{4}$/.test(k))) throw new Error('Bruk: npm run hent -- --kommune 5001[,0301] [--fra 2019-01-01] [--slettede]');
   const fra = flagg('fra', '2019-01-01');
   const naa = new Date().toISOString();
   let rollefil = null;
@@ -57,6 +59,7 @@ async function hent() {
     if (!folkevalgte.length) logg(`Ingen liste over folkevalgte (data/innsendt/${knr}/folkevalgte.csv).`);
     const styrende = kommunale.flatMap((x) => x.personer.filter((p) => p.perioder.some((q) => q.rollekode !== 'VARA')));
     const selskaper = {};
+    const eierskap = {};
     let personer = {};
     if (folkevalgte.length || styrende.length) {
       rollefil ??= await lastNedRoller(logg);
@@ -81,8 +84,44 @@ async function hent() {
         }
         p.andreRoller = ut;
       }
+      // Slettede selskaper i kommunen: roller hentes fra kunngjøringene (valgfritt, tar tid i store kommuner).
+      if (flagg('slettede', false) === true && styrende.length) {
+        const slettede = (await finnSlettedeIKommune(knr)).filter((x) => !orgnre.includes(x.orgnr));
+        logg(`Henter historikk for ${slettede.length} oppløste/slettede selskaper i kommunen …`);
+        let n = 0;
+        for (const x of slettede) {
+          const h = await hentHistorikk(x.orgnr, x.slettet);
+          for (const r of h.roller) {
+            if (!['DAGL', 'LEDE', 'INNH'].includes(r.rollekode)) continue;
+            const d = r.navn.trim().split(/\s+/), reg = { fornavn: d.slice(0, -1).join(' '), etternavn: d.at(-1) };
+            for (const p of styrende) {
+              if (!navnForenlig(p, reg)) continue;
+              (p.andreRoller ??= []).push({ orgnr: x.orgnr, rolle: { DAGL: 'Daglig leder', LEDE: 'Styrets leder', INNH: 'Innehaver' }[r.rollekode], rollekode: r.rollekode, sistEndret: r.fra, til: r.til, identitet: 'svak', registrertNavn: r.navn });
+              selskaper[x.orgnr] = { orgnr: x.orgnr, navn: x.navn, slettedato: x.slettet, slettetSelskap: true, adresse: h.adresser.at(-1)?.adresse ?? null, kommunenummer: knr };
+              n++;
+            }
+          }
+        }
+        logg(`  ${n} roller i slettede selskaper funnet for personer fra kommunale selskaper`);
+      }
+
+      // Aksjonærregisteret (valgfritt): eierskap direkte og gjennom ett ledd.
+      const aksjefiler = await finnFiler();
+      if (aksjefiler.length) {
+        logg(`Leser aksjonærregisteret for ${aksjefiler.map((f) => f.aar).join(', ')} …`);
+        const eier = await finnEierskap(aksjefiler, { personer: [...folkevalgte.filter((p) => p.fodselsaar), ...styrende], kommuneOrgnr: kommune.orgnr });
+        for (const p of [...folkevalgte, ...styrende]) {
+          const liste = (eier.personer.get(p.id) ?? []).filter((e) => e.identitet === 'sterk' || lokale.has(e.orgnr) || (e.via && lokale.has(e.via.orgnr)));
+          for (const e of liste) selskaper[e.orgnr] ??= lokale.get(e.orgnr) ?? await hentEnhet(e.orgnr);
+          if (liste.length) eierskap[p.id] = liste;
+          if (styrende.includes(p)) p.eierskap = liste;
+        }
+        await skriv('eierskap.json', { hentet: naa, aar: aksjefiler.map((f) => f.aar), personer: eierskap, kommunens: eier.kommunens });
+        logg(`  eierskap funnet for ${Object.keys(eierskap).length} personer; kommunen står som eier i ${eier.kommunens.length} selskaper`);
+      } else if (knr === knrListe[0]) logg('Ingen aksjonærfiler i data/innsendt/aksjonaerer/ (se LESMEG.md der). Eierskap uten rolle fanges ikke opp.');
+
       for (const orgnr of new Set(Object.values(personer).flat().map((r) => r.orgnr))) selskaper[orgnr] ??= await hentEnhet(orgnr);
-      for (const orgnr of Object.keys(selskaper)) if (!Object.values(personer).flat().some((r) => r.orgnr === orgnr) && !styrende.some((p) => p.andreRoller?.some((r) => r.orgnr === orgnr))) delete selskaper[orgnr];
+      for (const orgnr of Object.keys(selskaper)) if (!Object.values(personer).flat().some((r) => r.orgnr === orgnr) && !styrende.some((p) => p.andreRoller?.some((r) => r.orgnr === orgnr)) && !Object.values(eierskap).flat().some((e) => e.orgnr === orgnr)) delete selskaper[orgnr];
       logg(`Roller: ${Object.keys(personer).length} av ${folkevalgte.length} folkevalgte har registrerte roller (${Object.keys(selskaper).length} enheter totalt)`);
     }
     await skriv('roller.json', { hentet: folkevalgte.length ? naa : null, personer, selskaper });
