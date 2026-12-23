@@ -1,0 +1,24 @@
+{"hentet":"2026-12-01T06:00:00.000Z",
+ "personer":{
+  "9999-ola-testmann-1968":[
+   {"orgnr":"000000101","rolle":"Styrets leder","rollekode":"LEDE","sistEndret":"2021-03-14","identitet":"sterk","registrertNavn":"Ola Testmann"},
+   {"orgnr":"000000102","rolle":"Styremedlem","rollekode":"MEDL","sistEndret":"2019-06-02","identitet":"sterk","registrertNavn":"Ola Testmann"}],
+  "9999-nora-fiktiv-1989":[
+   {"orgnr":"000000103","rolle":"Daglig leder","rollekode":"DAGL","sistEndret":"2022-01-10","identitet":"sterk","registrertNavn":"Nora Elise Fiktiv"}],
+  "9999-per-proevesen":[
+   {"orgnr":"000000104","rolle":"Styremedlem","rollekode":"MEDL","sistEndret":"2020-09-21","identitet":"svak","registrertNavn":"Per Prøvesen"}],
+  "9999-lars-moenster-1971":[
+   {"orgnr":"000000105","rolle":"Varamedlem","rollekode":"VARA","sistEndret":"2023-11-05","identitet":"sterk","registrertNavn":"Lars Mønster"},
+   {"orgnr":"000000106","rolle":"Styremedlem","rollekode":"MEDL","sistEndret":"2018-04-30","identitet":"sterk","registrertNavn":"Lars Mønster"}],
+  "9999-aisha-demo-1982":[
+   {"orgnr":"000000107","rolle":"Innehaver","rollekode":"INNH","sistEndret":"2015-02-11","identitet":"sterk","registrertNavn":"Aisha Demo"}]
+ },
+ "selskaper":{
+  "000000101":{"orgnr":"000000101","navn":"Eksempelvik Bygg og Anlegg AS (fiktiv)","orgform":"Aksjeselskap","naering":"Oppføring av bygninger","kommune":"EKSEMPELVIK"},
+  "000000102":{"orgnr":"000000102","navn":"Eksempelvik Idrettslag (fiktiv)","orgform":"Forening/lag/innretning","naering":"Idrettslag og -klubber","kommune":"EKSEMPELVIK"},
+  "000000103":{"orgnr":"000000103","navn":"Fiktiv Rådgivning AS (fiktiv)","orgform":"Aksjeselskap","naering":"Bedriftsrådgivning","kommune":"EKSEMPELVIK"},
+  "000000104":{"orgnr":"000000104","navn":"Prøve Transport AS (fiktiv)","orgform":"Aksjeselskap","naering":"Godstransport på vei","kommune":"EKSEMPELVIK"},
+  "000000105":{"orgnr":"000000105","navn":"Mønster Renhold AS (fiktiv)","orgform":"Aksjeselskap","naering":"Rengjøring av bygninger","kommune":"EKSEMPELVIK"},
+  "000000106":{"orgnr":"000000106","navn":"Eksempelvik Næringsforening (fiktiv)","orgform":"Forening/lag/innretning","naering":"Næringslivsorganisasjoner","kommune":"EKSEMPELVIK"},
+  "000000107":{"orgnr":"000000107","navn":"Demo Foto (fiktiv)","orgform":"Enkeltpersonforetak","naering":"Fotografvirksomhet","kommune":"EKSEMPELVIK"}
+ }}

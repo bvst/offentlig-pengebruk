@@ -1,0 +1,11 @@
+{
+  "knr": "9999",
+  "tittel": "Fiktiv sak: Reguleringsvedtak opphevet etter lovlighetskontroll",
+  "kategori": "inhabilitet",
+  "status": "lovlighetskontroll",
+  "dato": "2025-06-17",
+  "sammendrag": "Oppdiktet eksempel som viser hvordan en manuelt registrert sak ser ut. Statsforvalteren kom til at et kommunestyremedlem var inhabilt da en reguleringsplan ble vedtatt, og opphevet vedtaket.",
+  "kilder": [
+    { "tittel": "Eksempelkilde (demodata – lenken er en plassholder)", "url": "https://example.org/demo" }
+  ]
+}

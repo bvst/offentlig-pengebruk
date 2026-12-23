@@ -1,0 +1,15 @@
+{
+  "name": "offentlig-pengebruk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Åpen innsynsløsning: folkevalgtes roller, kommunale kontrakter og dokumenterte saker",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "hent": "node src/cli.js hent",
+    "bygg": "node src/cli.js bygg",
+    "demo": "node src/cli.js bygg --demo",
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}
