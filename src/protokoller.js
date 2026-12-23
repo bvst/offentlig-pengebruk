@@ -62,6 +62,8 @@ export function analyser({ protokoller, folkevalgte, selskaper, alias = {}, kont
   const telling = new Map();
   for (const p of folkevalgte) { const e = normaliser(p.etternavn).split(' ').at(-1); telling.set(e, (telling.get(e) ?? 0) + 1); }
   const unike = new Set([...telling].filter(([, n]) => n === 1).map(([e]) => e));
+  // Lokale lister kan være registrert som forening under eget navn («Sammen for Sørøya»), uten partiets næringskode.
+  const lister = new Set(folkevalgte.map((p) => firmanavn(p.parti ?? '')).filter(Boolean));
   // Virksomheter der rollen alene gjør den folkevalgte inhabil. Korte og allmenne navn utelates for å unngå falske treff.
   const roller = [], sett = new Set();
   const leggTil = (p, orgnr, rolle, tilknytning) => {
@@ -69,7 +71,7 @@ export function analyser({ protokoller, folkevalgte, selskaper, alias = {}, kont
     if (sett.has(`${p.id}|${orgnr}`) || !s?.navn || s.slettedato || s.slettet) return;
     const navn = firmanavn(s.navn);
     // Partilag står som underskrift på forslag og interpellasjoner, og personnavn som foretaksnavn gir falske treff.
-    if (navn.length < 9 || navn.split(' ').length < 2 || navn.includes(normaliser(p.etternavn)) || /parti|bygdeliste|hoeyre$|venstre$|senterungdom| (frp|sv|ap|krf|mdg|sp|h|v|r)$/.test(navn) || String(s.naeringskode ?? '').startsWith('94.92')) return;
+    if (navn.length < 9 || navn.split(' ').length < 2 || navn.includes(normaliser(p.etternavn)) || /parti|bygdeliste|hoeyre$|venstre$|senterungdom| (frp|sv|ap|krf|mdg|sp|h|v|r)$/.test(navn) || String(s.naeringskode ?? '').startsWith('94.92') || lister.has(navn)) return;
     sett.add(`${p.id}|${orgnr}`);
     // Kunngjøringen kan bruke et annet navn enn registeret («Sigdal Næringsutvikling» for SIGDAL UTVIKLING AS).
     const andre = [...(kunngjort.get(orgnr) ?? [])].map(firmanavn).filter((n) => n !== navn && n.length >= 9 && n.split(' ').length >= 2);
