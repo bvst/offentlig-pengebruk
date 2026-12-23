@@ -206,3 +206,29 @@ test('møteprotokoll: saker, habilitetsvurderinger og sak om virksomhet uten vur
   assert.equal(ind.length, 1); // bare den som møtte
   assert.deepEqual([ind[0].type, ind[0].alvor, ind[0].personId], ['SAK_UTEN_HABILITETSVURDERING', 'uavklart', 'ola']);
 });
+
+import { kodekjede, tolkJsonStat } from '../src/kilder/ssb.js';
+
+test('SSB: kommunenummer følges bakover gjennom omnummerering, men ikke gjennom sammenslåing', () => {
+  const e = (oldCode, newCode, changeOccurred, oldName = 'x') => ({ oldCode, newCode, changeOccurred, oldName });
+  const endringer = [e('0621', '3045', '2020-01-01'), e('3045', '3332', '2024-01-01'),
+    e('0226', '3030', '2020-01-01', 'Sørum'), e('0227', '3030', '2020-01-01', 'Fet'), e('3030', '3205', '2024-01-01'),
+    e('5001', '5001', '2023-01-01'), e('1601', '5001', '2018-01-01'),
+    e('1507', '1508', '2024-01-01'), e('1507', '1580', '2024-01-01')];
+  assert.deepEqual(kodekjede(endringer, '3332'), { koder: ['3332', '3045', '0621'], brudd: null });
+  const l = kodekjede(endringer, '3205');
+  assert.deepEqual(l.koder, ['3205', '3030']);
+  assert.deepEqual([l.brudd.aar, l.brudd.type, l.brudd.av], [2020, 'sammenslaaing', ['Sørum', 'Fet']]);
+  assert.deepEqual(kodekjede(endringer, '5001').koder, ['5001', '1601'], 'ren navneendring hoppes over');
+  assert.equal(kodekjede(endringer, '1508').brudd.type, 'deling');
+});
+
+test('SSB: JSON-stat leses etter dimensjonenes indeks, ikke rekkefølgen på nøklene', () => {
+  const v = tolkJsonStat({ id: ['R', 'Tid'], size: [2, 2], value: [1, 2, 3, null],
+    dimension: { R: { category: { index: { b: 1, a: 0 }, label: { a: 'A', b: 'B' } } }, Tid: { category: { index: { 2024: 0, 2025: 1 } } } } });
+  assert.equal(v({ R: 'a', Tid: '2025' }), 2);
+  assert.equal(v({ R: 'b', Tid: '2024' }), 3);
+  assert.equal(v({ R: 'b', Tid: '2025' }), null);
+  assert.equal(v({ R: 'finnes-ikke', Tid: '2025' }), null);
+  assert.deepEqual(v.koder('R'), ['a', 'b']);
+});

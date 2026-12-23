@@ -9,6 +9,8 @@ Innsynsløsning som viser mulige interessekonflikter og dokumenterte regelbrudd 
    etternavn i ledelse og styre. Hver indikator er datert, slik at den kan etterprøves mot kjente saker.
 3. **Dokumenterte saker:** KOFA-avgjørelser hentes automatisk. Dommer, lovlighetskontroller og
    revisjonsrapporter registreres manuelt, alltid med kilde.
+4. **Kommuneøkonomi:** regnskapstall fra SSB (KOSTRA) per kommune: netto driftsresultat, disposisjonsfond,
+   lånegjeld, investeringer og utgifter per tjenesteområde, sammenlignet med landet og KOSTRA-gruppen.
 
 Pilotkommuner: Sigdal (3332), Lillestrøm (3205) og Rælingen (3224).
 
@@ -20,6 +22,8 @@ Krever Node 22 eller nyere. Ingen avhengigheter å installere.
 npm run hent -- --kommune 3332,3205,3224   # henter kontrakter, KOFA-saker og roller
 npm run hent -- --kommune 3332 --slettede   # tar også med roller i oppløste/slettede selskaper (tregt i store kommuner)
 npm run bygg                               # lager site/data/data.json
+npm run hent -- --kommune 3332 --bare-okonomi   # henter bare regnskapstallene fra SSB
+npm run bygg -- --bare-okonomi             # bytter ut økonomitallene i en ferdig bygget data.json
 npm start                                  # http://localhost:8080
 npm test
 npm run demo                               # bygger siden med oppdiktede demodata i stedet
@@ -55,12 +59,14 @@ Se `data/innsendt/LESMEG.md`.
 - Kunngjøringer har navn uten fødselsdato. Slike personer kobles på navn og kommune, og merkes som ubekreftet.
 - Doffin viser bare kunngjorte anskaffelser, ikke faktiske utbetalinger eller kjøp under terskelverdi.
 - KOFA-saker finnes ved tekstsøk på kommunenavnet; saker der sammendraget ikke nevner kommunen, kan mangle.
+- Økonomitallene er kommunenes egne KOSTRA-tall for konsernet. For sammenslåtte kommuner vises bare tall
+  fra og med sammenslåingen. ROBEK-registeret hentes ikke (regjeringen.no slipper ikke inn automatiske oppslag).
 - Om en folkevalgt faktisk fratrådte i en sak, står bare i møteprotokollene.
 
 ## Oppbygging
 
 ```
-src/kilder/      brreg.js, doffin.js, kofa.js, kunngjoringer.js – innhenting
+src/kilder/      brreg.js, doffin.js, kofa.js, kunngjoringer.js, ssb.js – innhenting
 src/selskaper.js    indikatorer for kommunalt eide selskaper
 src/indikatorer.js  koblingslogikk
 src/saker.js     validering av manuelt registrerte saker

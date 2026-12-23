@@ -91,6 +91,7 @@ const visninger = {
       <a href="#/saker"><b>${brudd.length}</b><span>dokumenterte saker med fastslått brudd</span></a>
       <a href="#/folkevalgte"><b>${fv.filter((p) => p.roller.length).length} av ${fv.length}</b><span>folkevalgte har roller i selskaper</span></a>
       <a href="#/kontrakter"><b>${kontr.length}</b><span>kunngjorte kontraktstildelinger</span></a>
+      ${k.okonomi ? `<a href="#/okonomi"><b>${pst(k.okonomi.nokkeltall.find((n) => n.id === 'netto_driftsresultat')?.kommune.at(-1))}</b><span>netto driftsresultat i ${esc(k.okonomi.aar.at(-1))}</span></a>` : ''}
     </div>
     ${k.harFolkevalgtliste ? '' : '<div class="merknad" style="margin-top:1.25rem"><p>Det er ikke lagt inn noen liste over folkevalgte for denne kommunen ennå, så roller og indikatorer kan ikke beregnes.</p></div>'}
     <h2>Indikatorer</h2>
@@ -211,6 +212,8 @@ const visninger = {
     ${data.kommuner.filter((k) => (k.forgjengere ?? []).length).map((k) => `<p><strong>Kommunesammenslåing:</strong> ${esc(k.navn)} kommune ble opprettet ${dato(k.opprettet)} av ${k.forgjengere.map((f) => esc(f.navn)).join(', ')}. Kontrakter og klagesaker fra de tidligere kommunene er tatt med og merket med oppdragsgiveren. Selskaper og kunngjøringer er i Brønnøysundregistrene flyttet til den nye kommunen. Folkevalgte i de tidligere kommunestyrene er ikke med.</p>`).join('')}
     <h2>Habilitetsoversikten</h2>
     <p>For hver folkevalgt viser siden hvilke virksomheter vedkommende etter loven er inhabil overfor. Den som er innehaver, daglig leder eller medlem av styret i en virksomhet, er inhabil i saker der virksomheten er part. Det følger direkte av forvaltningsloven § 6 første ledd og krever ingen vurdering. Andre roller og aksjeeierskap må vurderes konkret etter § 6 annet ledd. Siden gjengir opplysninger fra offentlige registre og sier ikke at noen har deltatt i en sak de var inhabile i.</p>
+    <h2>Kommuneøkonomi</h2>
+    <p>Regnskapstallene er hentet fra Statistisk sentralbyrås KOSTRA-tabeller og gjelder kommunekonsernet. Det er kommunens egne innrapporterte tall. Kommunen sammenlignes med landet uten Oslo og med sin KOSTRA-gruppe. Kommunenumre som er endret i fylkesreformene, følges bakover i tid. For kommuner som er slått sammen eller delt, vises bare tall fra og med endringen. Tallene sier ikke noe om enkeltutbetalinger eller hvem som har fått pengene.</p>
     <h2>Møteprotokollene</h2>
     <p>Protokollene fra kommunestyret, formannskapet og utvalgene hentes fra kommunens innsynsløsning og leses maskinelt. Siden henter ut setninger om habilitet, og saker der en virksomhet er nevnt ved navn og en folkevalgt har en rolle i virksomheten. Det siste er et tekstsøk: virksomheten kan være nevnt uten å være part, forkortelser fanges ikke, og saker der virksomheten ikke er nevnt ved navn, oppdages ikke. Frammøte leses fra listen først i protokollen og fanger ikke opp at noen kom senere eller gikk tidligere.</p>
     <h2>Dette fanger siden ikke opp</h2>
@@ -472,6 +475,93 @@ visninger.moter = () => {
   <p class="liten">Utvalg som er lest: ${esc((k.protokoller.utvalg ?? []).join(', '))}. Kontrollutvalget og protokoller unntatt offentlighet er ikke med. Teksten er hentet automatisk fra PDF-filer og kan være feil delt opp; les alltid protokollen.</p>`;
 };
 
+// ---------- Økonomi: kommunens regnskapstall fra SSB (KOSTRA) ----------
+const tall = (v, des = 0) => (v == null ? '–' : new Intl.NumberFormat('nb-NO', { minimumFractionDigits: des, maximumFractionDigits: des }).format(v).replace('-', '−'));
+const pst = (v) => (v == null ? '–' : `${tall(v, 1)} %`);
+const mill = (v) => (v == null ? '–' : Math.abs(v) >= 1e6 ? `${tall(v / 1e6, 2)} mrd. kr` : `${tall(v / 1e3, Math.abs(v) < 1e5 ? 1 : 0)} mill. kr`); // v er i 1000 kr
+const pene = (min, maks, n = 4) => { const r = (maks - min) / n || 1, p = 10 ** Math.floor(Math.log10(r)), s = [1, 2, 2.5, 5, 10].find((m) => m * p >= r) * p; const ut = []; for (let v = Math.floor(min / s) * s; v < maks + s - 1e-9; v += s) ut.push(+v.toFixed(6)); return ut; };
+const tips = (linjer) => esc(linjer.filter(Boolean).join('\n'));
+
+function linjediagram(n, o, navn) {
+  const B = 340, H = 190, v = 34, h = 46, t = 12, b = 24, N = o.aar.length;
+  const serier = [['landet', 'Landet uten Oslo', n.landet], ['gruppe', o.gruppe?.navn, n.gruppe], ['kommune', navn, n.kommune]].filter((x) => x[2]?.some((y) => y != null));
+  const alle = serier.flatMap((x) => x[2]).filter((y) => y != null);
+  const ticks = pene(Math.min(0, ...alle), Math.max(0, ...alle, n.anbefalt ?? 0)), y0 = ticks[0], y1 = ticks.at(-1);
+  const x = (i) => v + (N > 1 ? (i * (B - v - h)) / (N - 1) : (B - v - h) / 2), y = (w) => t + ((y1 - w) * (H - t - b)) / (y1 - y0);
+  const sti = (d) => { let ut = '', penn = false; d.forEach((w, i) => { if (w == null) { penn = false; return; } ut += `${penn ? 'L' : 'M'}${x(i).toFixed(1)} ${y(w).toFixed(1)}`; penn = true; }); return ut; };
+  const sist = n.kommune.findLastIndex((w) => w != null), kol = (B - v - h) / Math.max(N - 1, 1);
+  return `<figure class="dia"><figcaption><strong>${esc(n.navn)}</strong><span class="meta"> i prosent av brutto driftsinntekter</span></figcaption>
+  <svg viewBox="0 0 ${B} ${H}" role="img" aria-label="${esc(`${n.navn} for ${navn}, ${o.aar[0]} til ${o.aar.at(-1)}. Tallene står i tabellen under diagrammene.`)}">
+    ${ticks.map((w) => `<line class="rutenett${w === 0 ? ' null' : ''}" x1="${v}" x2="${B - h}" y1="${y(w).toFixed(1)}" y2="${y(w).toFixed(1)}"/><text class="akse" x="${v - 6}" y="${(y(w) + 3.5).toFixed(1)}" text-anchor="end">${tall(w, Number.isInteger(w) ? 0 : 1)}</text>`).join('')}
+    ${n.anbefalt != null ? `<line class="anbefalt" x1="${v}" x2="${B - h}" y1="${y(n.anbefalt).toFixed(1)}" y2="${y(n.anbefalt).toFixed(1)}"/>` : ''}
+    ${o.aar.map((a, i) => (i === 0 || i === N - 1 || (N > 6 && i % 5 === 0 && N - 1 - i > 2) ? `<text class="akse" x="${x(i).toFixed(1)}" y="${H - 7}" text-anchor="middle">${esc(a)}</text>` : '')).join('')}
+    ${serier.map(([id, , d]) => `<path class="serie s-${id}" d="${sti(d)}"/>`).join('')}
+    ${sist >= 0 ? `<circle class="punkt s-kommune" cx="${x(sist).toFixed(1)}" cy="${y(n.kommune[sist]).toFixed(1)}" r="4.5"/><text class="verdi" x="${(x(sist) + 8).toFixed(1)}" y="${(y(n.kommune[sist]) + 4).toFixed(1)}">${tall(n.kommune[sist], 1)}</text>` : ''}
+    ${o.aar.map((a, i) => `<g class="kol" data-tips="${tips([a, ...[...serier].reverse().map(([, nv, d]) => (d[i] == null ? '' : `${nv}: ${pst(d[i])}`)), n.anbefalt != null ? `Anbefalt minst: ${tall(n.anbefalt, 2)} %` : ''])}"><rect x="${(x(i) - kol / 2).toFixed(1)}" y="0" width="${kol.toFixed(1)}" height="${H}"/><line class="sikt" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${t}" y2="${H - b}"/>${serier.map(([id, , d]) => (d[i] == null ? '' : `<circle class="punkt s-${id}" cx="${x(i).toFixed(1)}" cy="${y(d[i]).toFixed(1)}" r="4"/>`)).join('')}</g>`).join('')}
+  </svg><p class="liten">${esc(n.forklaring)}</p></figure>`;
+}
+
+function tjenestediagram(tj, o, navn) {
+  const alle = tj.rader.flatMap((r) => [r.perInnbygger, r.landetPerInnbygger, r.gruppePerInnbygger]).filter((w) => w != null);
+  const min = Math.min(0, ...alle), maks = Math.max(0, ...alle), pos = (w) => ((w - min) / (maks - min)) * 100;
+  return `<div class="stolper" role="img" aria-label="Netto driftsutgifter per innbygger etter tjenesteområde. Tallene står i tabellen under.">${tj.rader.map((r) => {
+    const a = pos(Math.min(0, r.perInnbygger)), bredde = Math.abs(pos(r.perInnbygger) - pos(0));
+    return `<div class="rad" data-tips="${tips([r.navn, `${navn}: ${tall(r.perInnbygger)} kr per innbygger (${mill(r.belop)})`, r.gruppePerInnbygger == null ? '' : `${o.gruppe.navn}: ${tall(r.gruppePerInnbygger)} kr`, r.landetPerInnbygger == null ? '' : `Landet uten Oslo: ${tall(r.landetPerInnbygger)} kr`])}">
+      <span class="nv">${esc(r.navn)}</span>
+      <span class="spor"><i class="null" style="left:${pos(0).toFixed(2)}%"></i><i class="stolpe${r.perInnbygger < 0 ? ' neg' : ''}" style="left:${a.toFixed(2)}%;width:${bredde.toFixed(2)}%"></i>${r.landetPerInnbygger == null ? '' : `<i class="m-landet" style="left:${pos(r.landetPerInnbygger).toFixed(2)}%"></i>`}${r.gruppePerInnbygger == null ? '' : `<i class="m-gruppe" style="left:${pos(r.gruppePerInnbygger).toFixed(2)}%"></i>`}</span>
+      <span class="vd">${tall(r.perInnbygger)} kr</span></div>`; }).join('')}</div>`;
+}
+
+visninger.okonomi = () => {
+  const k = data.kommuner.find((x) => x.knr === st.knr), o = k.okonomi;
+  if (!o) return `<h1>Økonomi</h1>${tom('Regnskapstall er ikke hentet for denne kommunen ennå.')}`;
+  const i = o.aar.length - 1, aaret = o.aar[i], nt = (id) => o.nokkeltall.find((x) => x.id === id), ht = (id) => o.hovedtall.find((x) => x.id === id);
+  const vis = o.aar.map((_, j) => j).slice(-6);
+  const flis = (verdi, tekst, under) => `<div><b>${verdi}</b><span>${esc(tekst)}${under ? `<br>${esc(under)}` : ''}</span></div>`;
+  const tegnforklaring = `<div class="graf-tegn"><span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="serie s-kommune"/></svg>${esc(k.navn)}</span>${o.gruppe ? `<span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="serie s-gruppe"/></svg>${esc(o.gruppe.navn)}</span>` : ''}<span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="serie s-landet"/></svg>Landet uten Oslo</span>${o.nokkeltall.some((n) => n.anbefalt != null) ? '<span><svg width="26" height="12" aria-hidden="true"><line x1="1" y1="6" x2="25" y2="6" class="anbefalt"/></svg>Anbefalt nivå</span>' : ''}</div>`;
+  const tj = o.tjenester;
+  return `<h1>Økonomi</h1>
+  <p class="ingress">Regnskapstallene ${esc(k.navn)} kommune har rapportert til Statistisk sentralbyrå (KOSTRA) for ${esc(o.aar[0])}–${esc(aaret)}. Tallene gjelder kommunekonsernet, altså kommunen medregnet kommunale foretak og kommunens andel av interkommunale selskaper.</p>
+  ${o.brudd ? `<div class="merknad"><p>${o.brudd.type === 'sammenslaaing' ? `${esc(k.navn)} kommune ble slått sammen av ${esc(o.brudd.av.join(', ').replace(/, ([^,]*)$/, ' og $1'))} i ${o.brudd.aar}.` : `Kommunegrensene ble endret i ${o.brudd.aar}.`} Tall fra før ${o.brudd.aar} er ikke sammenlignbare og er utelatt.</p></div>` : ''}
+  <div class="tall">
+    ${flis(mill(ht('driftsinntekter')?.belop[i]), `brutto driftsinntekter i ${aaret}`, `${tall(ht('driftsinntekter')?.perInnbygger[i])} kr per innbygger`)}
+    ${flis(pst(nt('netto_driftsresultat')?.kommune[i]), 'netto driftsresultat', `landet uten Oslo: ${pst(nt('netto_driftsresultat')?.landet[i])}`)}
+    ${flis(pst(nt('disposisjonsfond')?.kommune[i]), 'disposisjonsfond, av driftsinntektene', `landet uten Oslo: ${pst(nt('disposisjonsfond')?.landet[i])}`)}
+    ${flis(`${tall(ht('netto_laanegjeld')?.perInnbygger[i])} kr`, 'netto lånegjeld per innbygger', `landet uten Oslo: ${tall(ht('netto_laanegjeld')?.landetPerInnbygger[i])} kr`)}
+  </div>
+  <h2>Utvikling i nøkkeltallene</h2>
+  ${tegnforklaring}
+  <div class="diagrammer">${o.nokkeltall.map((n) => linjediagram(n, o, k.navn)).join('')}</div>
+  <details class="graf-tabell"><summary>Vis nøkkeltallene som tabell</summary><div class="tabell"><table><thead><tr><th>Prosent av brutto driftsinntekter</th>${o.aar.map((a) => `<th class="num">${esc(a)}</th>`).join('')}</tr></thead><tbody>
+  ${o.nokkeltall.map((n) => [[k.navn, n.kommune], [o.gruppe?.navn, n.gruppe], ['Landet uten Oslo', n.landet]].filter((x) => x[1]).map(([nv, d], j) => `<tr><td>${j ? `<span class="meta">${esc(nv)}</span>` : `<strong>${esc(n.navn)}</strong>, ${esc(nv)}`}</td>${d.map((w) => `<td class="num">${tall(w, 1)}</td>`).join('')}</tr>`).join('')).join('')}
+  </tbody></table></div></details>
+  ${o.gruppe ? `<p class="liten">${esc(o.gruppe.navn)} er SSBs gruppe av kommuner med omtrent samme folketall og økonomiske rammebetingelser. Gruppeinndelingen ble lagt om i 2020, så gruppetallene før og etter er ikke helt sammenlignbare.</p>` : ''}
+  <h2>Hovedtall</h2>
+  <div class="tabell"><table><thead><tr><th>Mill. kr</th>${vis.map((j) => `<th class="num">${esc(o.aar[j])}</th>`).join('')}<th class="num">Kr per innbygger ${esc(aaret)}</th><th class="num">Landet uten Oslo</th></tr></thead><tbody>
+  ${o.hovedtall.filter((x) => x.belop.some((w) => w != null)).map((x) => `<tr><td>${esc(x.navn)}</td>${vis.map((j) => `<td class="num">${x.belop[j] == null ? '–' : tall(x.belop[j] / 1000, 1)}</td>`).join('')}<td class="num">${tall(x.perInnbygger[i])}</td><td class="num">${tall(x.landetPerInnbygger[i])}</td></tr>`).join('')}
+  </tbody></table></div>
+  ${tj ? `<h2>Hva pengene går til (${esc(tj.aar)})</h2>
+  <p class="ingress">Netto driftsutgifter per innbygger etter tjenesteområde, altså utgiftene fratrukket inntektene som hører til tjenesten, som brukerbetaling og øremerkede tilskudd. Selvkostområder som vann og avløp kan derfor bli negative.</p>
+  <div class="graf-tegn"><span><i class="tegn-stolpe"></i>${esc(k.navn)}</span>${o.gruppe ? `<span><i class="m-gruppe tegn-m"></i>${esc(o.gruppe.navn)}</span>` : ''}<span><i class="m-landet tegn-m"></i>Landet uten Oslo</span></div>
+  ${tjenestediagram(tj, o, k.navn)}
+  <details class="graf-tabell"><summary>Vis tjenesteområdene som tabell</summary><div class="tabell"><table><thead><tr><th>Tjenesteområde</th><th class="num">Mill. kr</th><th class="num">Kr per innbygger</th>${o.gruppe ? `<th class="num">${esc(o.gruppe.navn)}</th>` : ''}<th class="num">Landet uten Oslo</th></tr></thead><tbody>
+  ${tj.rader.map((r) => `<tr><td>${esc(r.navn)}</td><td class="num">${tall(r.belop / 1000, 1)}</td><td class="num">${tall(r.perInnbygger)}</td>${o.gruppe ? `<td class="num">${tall(r.gruppePerInnbygger)}</td>` : ''}<td class="num">${tall(r.landetPerInnbygger)}</td></tr>`).join('')}
+  </tbody></table></div></details>` : ''}
+  <p class="liten">Kilde: ${data.demo ? esc(o.kilde.navn) : `${esc(o.kilde.navn)}, tabell ${o.kilde.tabeller.map((nr) => lenke(`https://www.ssb.no/statbank/table/${nr}`, nr)).join(', ')}`}${o.kilde.oppdatert ? `, sist oppdatert av SSB ${dato(o.kilde.oppdatert)}` : ''}. Tallene er kommunens egne innrapporterte regnskapstall og kan avvike fra årsregnskapet kommunestyret har vedtatt. Kommuner i økonomisk ubalanse føres i ${lenke('https://www.regjeringen.no/no/tema/kommuner-og-regioner/kommuneokonomi/robek-2/id449305/', 'ROBEK-registeret')} hos Kommunal- og distriktsdepartementet; det registeret er ikke hentet inn her.</p>`;
+};
+// Svevende forklaring for diagrammene. Innholdet settes som ren tekst.
+const tipsEl = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'tips', hidden: true }));
+document.addEventListener('pointermove', (h) => {
+  const el = h.target.closest?.('[data-tips]');
+  if (!el) { tipsEl.hidden = true; return; }
+  const [tittel, ...rest] = el.dataset.tips.split('\n');
+  tipsEl.replaceChildren(Object.assign(document.createElement('strong'), { textContent: tittel }), ...rest.map((r) => Object.assign(document.createElement('span'), { textContent: r })));
+  tipsEl.hidden = false;
+  const b = tipsEl.offsetWidth, x = h.clientX + 14 + b > innerWidth ? h.clientX - 14 - b : h.clientX + 14;
+  tipsEl.style.transform = `translate(${Math.max(4, x)}px, ${Math.max(4, h.clientY - tipsEl.offsetHeight - 10)}px)`;
+});
+document.addEventListener('pointerleave', () => { tipsEl.hidden = true; });
+
 function tegn() {
   const [, navn = 'oversikt', arg] = location.hash.split('/');
   const vis = visninger[navn] ?? visninger.oversikt;
@@ -479,7 +569,7 @@ function tegn() {
   tegnFokus(); settZoom();
   const ant = { indikatorer: iKommune(data.indikatorer).length, folkevalgte: iKommune(data.folkevalgte).length, selskaper: iKommune(data.kommunaleSelskaper).length, kontrakter: iKommune(data.kontrakter).length, saker: iKommune(data.saker).length };
   const aktiv = navn === 'folkevalgt' ? 'folkevalgte' : navn === 'selskap' ? 'selskaper' : visninger[navn] ? navn : 'oversikt';
-  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['moter', 'Møter'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['metode', 'Metode']]
+  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['moter', 'Møter'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['okonomi', 'Økonomi'], ['metode', 'Metode']]
     .map(([id, t]) => `<a href="#/${id}"${id === aktiv ? ' aria-current="page"' : ''}>${t}${id in ant ? `<span class="ant">${ant[id]}</span>` : ''}</a>`).join('');
 }
 
