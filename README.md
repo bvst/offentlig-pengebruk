@@ -13,11 +13,12 @@ Innsynsløsning som viser mulige interessekonflikter og dokumenterte regelbrudd 
    lånegjeld, investeringer og utgifter per tjenesteområde, sammenlignet med landet og KOSTRA-gruppen.
 5. **Lovpålagte oppgaver:** Menons kartlegging av hvor godt kommunene oppfylte et utvalg lovkrav i 2020.
 
-Kommuner som er lagt inn: pilotene Sigdal (3332), Lillestrøm (3205) og Rælingen (3224), og de tjue minste
+Kommuner som er lagt inn: pilotene Sigdal (3332), Lillestrøm (3205) og Rælingen (3224), og de tretti minste
 kommunene etter folketall: Utsira (1151), Modalen (4629), Røyrvik (5043), Træna (1835), Røst (1856),
 Vevelstad (1816), Fedje (4633), Kvitsøy (1144), Leka (5052), Værøy (1857), Solund (4636), Tydal (5033),
-Namsskogan (5044), Loppa (5614), Berlevåg (5630), Nesseby (5636), Åseral (4224), Bokn (1145), Osen (5020)
-og Moskenes (1874). Nye kommuner legges inn fra de minste og oppover, se «Legge inn en ny kommune».
+Namsskogan (5044), Loppa (5614), Berlevåg (5630), Nesseby (5636), Åseral (4224), Bokn (1145), Osen (5020),
+Moskenes (1874), Eidfjord (4619), Hasvik (5616), Lavangen (5518), Gamvik (5626), Beiarn (1839), Bykle (4222),
+Gratangen (5516), Dyrøy (5528), Måsøy (5618) og Flatanger (5049). Nye kommuner legges inn fra de minste og oppover, se «Legge inn en ny kommune».
 
 ## Bruk
 
@@ -83,6 +84,20 @@ Kjente hull i de tjue minste kommunene (desember 2026):
   uavhengige fra juni 2026; det samme gjelder enkeltmedlemmer i Kvitsøy, Loppa og Moskenes.
 - Fødselsår bygger på navnebytte for Nathalia Yndestad Helland (Modalen), Heidrun Evjen (Røst),
   Hege-Anita Roska (Nesseby), Cecilie Berntsen (Moskenes) og Kaisa Moe Blengsli og Brita Stein Hopen (Osen).
+
+Kjente hull i kommune nummer 21–30 (desember 2026):
+
+- Møteprotokollene er ikke med for Eidfjord, Lavangen, Gamvik, Beiarn og Måsøy (ACOS Innsyn).
+  For disse fem er listen heller ikke kontrollert mot frammøtelisten i en protokoll.
+- Parti er ført som «Uavhengig» der kommunen gjør det: to i Eidfjord (valgt for Høyre) og én hver i
+  Lavangen (Høyre), Bykle (Arbeiderpartiet), Gratangen (Arbeiderpartiet, fra 21.12.2026) og Dyrøy (Høyre).
+- Hasvik: Heidi Helene Engfelt står som fast medlem, men vara møtte for henne 17.12.2026 etter at
+  permisjonen etter kommunens side var utløpt.
+- Måsøy: tre varamedlemmer står som faste. Det er ikke lest om vedtakene gjelder fritak eller
+  midlertidig permisjon.
+- Lavangen: Stine-Marie F Pettersen står som fast medlem selv om to sto foran henne i vararekken.
+- Fødselsår bygger på navnebytte for Raymond Sæther Sjursen (Hasvik, «Limstrand» ved valget) og
+  Marte Stabell-Brochmann (Måsøy, «Stabell» ved valget).
 
 ## Prinsipper
 
