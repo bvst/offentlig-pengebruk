@@ -1,5 +1,5 @@
 {
- "_om": "Menon Economics: «Ståa i norske kommuner», en kartlegging av kommunenes oppfyllelse av lovpålagte oppgaver, laget for Generalistkommuneutvalget (NOU 2023: 9). Tallene gjelder 2020 og kommuneinndelingen fra 2020. Trukket ut av Menons regneark (arket «Data»). Verdiene går fra 0 til 1, der 1 er fullt oppfylt etter Menons målemetode. null betyr at data mangler.",
+ "_om": "Kartlegging av kommunenes lovoppfyllelse, gjennomført av Menon Economics som grunnlag for Generalistkommuneutvalget (NOU 2023: 9). Tallene er trukket ut av arket «Data» i Excel-modellen Menon laget på oppdrag fra Kommunal- og distriktsdepartementet, med grunnlagsdata for alle kommuner. Gjelder 2020 og kommuneinndelingen fra 2020. I modellen er en kodefeil rettet, så totalindeksen for 19 kommuner avviker marginalt fra vedlegg 4 i utvalgets rapport. Verdiene går fra 0 til 1, der 1 er fullt oppfylt etter Menons målemetode. null betyr at data mangler.",
  "aar": 2020,
  "kilde": {
   "tittel": "Menon Economics: Ståa i norske kommuner (Menon-publikasjon 46/2022)",

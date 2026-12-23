@@ -49,6 +49,7 @@ når departementet endrer registeret. `hjemmel` er bokstavene i kommuneloven § 
 
 ## Lovoppfyllelse: `lovoppfyllelse.json`
 
-Trukket ut av regnearket til Menons rapport «Ståa i norske kommuner» (arket «Data»): totalindeks,
+Trukket ut av Excel-modellen Menon laget for Kommunal- og distriktsdepartementet etter kartleggingen
+«Ståa i norske kommuner» (arket «Data»): totalindeks,
 forventet indeks, og indeks og indikatorverdier per område for alle kommuner. Gjelder 2020 og
 kommunenumrene fra 2020. Engangsuttrekk; rapporten oppdateres ikke.
