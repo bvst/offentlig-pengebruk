@@ -24,7 +24,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # Repoet bruker SHA-256, som actions/checkout ikke håndterer. Klon derfor direkte.
+      - name: Hent koden
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
