@@ -20,8 +20,16 @@ export async function lesFolkevalgte(fil, knr) {
       id: `${knr}-${normaliser(navn).replace(/ /g, '-')}${r.fodselsaar ? '-' + r.fodselsaar : ''}`,
       knr, navn, fornavn: r.fornavn, etternavn: r.etternavn,
       fodselsaar: r.fodselsaar || null, parti: r.parti || null, verv: r.verv || null, kilde: r.kilde || null,
+      // Tidligere kommunestyrer (f.eks. før en kommunesammenslåing) har egne kolonner for kommune og periode.
+      ...(r.kommune ? { id: `${knr}-${normaliser(r.kommune)}-${normaliser(navn).replace(/ /g, '-')}${r.fodselsaar ? '-' + r.fodselsaar : ''}`, tidligere: true, tidligereKommune: r.kommune, periode: r.periode || null,
+        verv: `${r.verv || 'Kommunestyremedlem'} i ${r.kommune}${r.periode ? ' ' + r.periode : ''}` } : {}),
     };
   });
+}
+
+/** Dagens folkevalgte og, om filen finnes, medlemmer av tidligere kommunestyrer. */
+export async function lesAlleFolkevalgte(mappe, knr) {
+  return [...await lesFolkevalgte(path.join(mappe, 'folkevalgte.csv'), knr), ...await lesFolkevalgte(path.join(mappe, 'folkevalgte-tidligere.csv'), knr)];
 }
 
 export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
@@ -41,11 +49,11 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     const kofa = await lesJson(path.join(raa, knr, 'kofa.json'), { saker: [] });
     const kommunale = await lesJson(path.join(raa, knr, 'kommunaleSelskaper.json'), { selskaper: [] });
     fulleSelskaper.push(...kommunale.selskaper);
-    const folkevalgte = await lesFolkevalgte(path.join(rot, 'innsendt', knr, 'folkevalgte.csv'), knr);
+    const folkevalgte = await lesAlleFolkevalgte(path.join(rot, 'innsendt', knr), knr);
     const eier = await lesJson(path.join(raa, knr, 'eierskap.json'), { personer: {}, aar: [] });
     for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; }
     Object.assign(data.selskaper, roller.selskaper);
-    data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], harFolkevalgtliste: folkevalgte.length > 0 });
+    data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
     data.folkevalgte.push(...folkevalgte);
     data.kontrakter.push(...kontrakter.kontrakter);
     data.saker.push(...kofa.saker.map((s) => ({
