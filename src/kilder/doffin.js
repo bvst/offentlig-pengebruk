@@ -45,25 +45,29 @@ export function tolkKunngjoring(detalj, kommune) {
 }
 
 export async function hentKontrakter(kommune, { fra = '2019-01-01', logg = () => {} } = {}) {
-  const treff = [];
-  for (let side = 1; side <= 10; side++) {
-    const body = JSON.stringify({
-      numHitsPerPage: 100, page: side, searchString: `${kommune.navn} kommune`,
-      sortBy: 'PUBLICATION_DATE_DESC', facets: { type: { checkedItems: ['RESULT'] } },
-    });
-    const d = await hentJson(`${API}/search-api/search`, { method: 'POST', body, headers: { 'content-type': 'application/json' } }, 24);
-    const hits = d?.hits ?? [];
-    treff.push(...hits);
-    if (hits.length < 100 || hits.at(-1).publicationDate < fra) break;
-  }
-  const egne = treff.filter((h) => h.publicationDate >= fra
-    && h.type !== 'CANCELLED_OR_MISSING_CONCLUSION_OF_CONTRACT'
-    && (h.buyer ?? []).some((b) => bareSiffer(b.organizationId) === kommune.orgnr));
-  logg(`Doffin: ${egne.length} tildelingskunngjøringer fra ${kommune.navn} kommune siden ${fra}`);
   const ut = [];
-  for (const h of egne) {
-    const detalj = await hentJson(`${API}/notices-api/notices/${h.id}`, { tillat404: true }, 24 * 90);
-    if (detalj) ut.push(tolkKunngjoring(detalj, kommune));
+  // Kommuner som er slått sammen: forgjengernes kunngjøringer hentes også, og merkes med oppdragsgiveren.
+  for (const part of [kommune, ...(kommune.forgjengere ?? [])]) {
+    const treff = [];
+    for (let side = 1; side <= 10; side++) {
+      const body = JSON.stringify({
+        numHitsPerPage: 100, page: side, searchString: `${part.navn} kommune`,
+        sortBy: 'PUBLICATION_DATE_DESC', facets: { type: { checkedItems: ['RESULT'] } },
+      });
+      const d = await hentJson(`${API}/search-api/search`, { method: 'POST', body, headers: { 'content-type': 'application/json' } }, 24);
+      const hits = d?.hits ?? [];
+      treff.push(...hits);
+      if (hits.length < 100 || hits.at(-1).publicationDate < fra) break;
+    }
+    const egne = treff.filter((h) => h.publicationDate >= fra
+      && h.type !== 'CANCELLED_OR_MISSING_CONCLUSION_OF_CONTRACT'
+      && (h.buyer ?? []).some((b) => bareSiffer(b.organizationId) === part.orgnr));
+    logg(`Doffin: ${egne.length} tildelingskunngjøringer fra ${part.navn} kommune siden ${fra}`);
+    for (const h of egne) {
+      if (ut.some((k) => k.id === h.id)) continue;
+      const detalj = await hentJson(`${API}/notices-api/notices/${h.id}`, { tillat404: true }, 24 * 90);
+      if (detalj) ut.push({ ...tolkKunngjoring(detalj, kommune), ...(part === kommune ? {} : { oppdragsgiver: `${part.navn} kommune` }) });
+    }
   }
   return ut;
 }

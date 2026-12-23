@@ -149,7 +149,7 @@ const visninger = {
     return `<h1>Kontrakter</h1>
     <p class="ingress">Kunngjorte tildelinger fra Doffin. Bare anskaffelser over terskelverdi kunngjøres, og beløpet er kunngjort anslag, ikke det som faktisk er betalt.</p>
     ${kontr.length ? `<div class="tabell"><table><thead><tr><th>Dato</th><th>Kontrakt</th><th>Vinner</th><th class="num">Anslått verdi</th></tr></thead><tbody>
-    ${kontr.map((k) => `<tr><td style="white-space:nowrap">${dato(k.dato)}</td><td>${lenke(k.url, k.tittel)}<br><span class="meta" style="color:var(--dempet);font-size:.85rem">${esc(TYPE[k.type] ?? 'Tildeling')}${k.fellesinnkjop ? ' · fellesinnkjøp med andre' : ''}${flagget.has(k.id) ? ' · <a href="#/indikatorer">har indikator</a>' : ''}</span></td><td>${k.vinnere.map((v) => brreg(v.orgnr, v.navn)).join('<br>') || '–'}</td><td class="num">${kr(k.verdi)}</td></tr>`).join('')}
+    ${kontr.map((k) => `<tr><td style="white-space:nowrap">${dato(k.dato)}</td><td>${lenke(k.url, k.tittel)}<br><span class="meta" style="color:var(--dempet);font-size:.85rem">${esc(TYPE[k.type] ?? 'Tildeling')}${k.oppdragsgiver ? ' · ' + esc(k.oppdragsgiver) : ''}${k.fellesinnkjop ? ' · fellesinnkjøp med andre' : ''}${flagget.has(k.id) ? ' · <a href="#/indikatorer">har indikator</a>' : ''}</span></td><td>${k.vinnere.map((v) => brreg(v.orgnr, v.navn)).join('<br>') || '–'}</td><td class="num">${kr(k.verdi)}</td></tr>`).join('')}
     </tbody></table></div>` : tom(st.q ? 'Ingen kontrakter passer med søket.' : 'Ingen kunngjorte tildelinger funnet.')}`;
   },
 
@@ -179,6 +179,7 @@ const visninger = {
     <h2>Slik kobles personer</h2>
     <p>Kunngjøringer om styreendringer inneholder navn, men ikke fødselsdato. Personer som bare er kjent derfra, kobles til foretak med samme navn i samme kommune, og treffet merkes som ubekreftet.</p>
     <p>En folkevalgt kobles til en rolle i Enhetsregisteret når navnet stemmer og fødselsåret er likt. Mangler fødselsår, vises treffet som «ubekreftet identitet» og må kontrolleres før det brukes. To personer kan ha samme navn og fødselsår, så også sterke treff kan være feil.</p>
+    ${data.kommuner.filter((k) => (k.forgjengere ?? []).length).map((k) => `<p><strong>Kommunesammenslåing:</strong> ${esc(k.navn)} kommune ble opprettet ${dato(k.opprettet)} av ${k.forgjengere.map((f) => esc(f.navn)).join(', ')}. Kontrakter og klagesaker fra de tidligere kommunene er tatt med og merket med oppdragsgiveren. Selskaper og kunngjøringer er i Brønnøysundregistrene flyttet til den nye kommunen. Folkevalgte i de tidligere kommunestyrene er ikke med.</p>`).join('')}
     <h2>Dette fanger siden ikke opp</h2>
     <ul><li>${data.kommuner.some((k) => (k.aksjonaeraar ?? []).length) ? 'Eierskap gjennom mer enn ett ledd, og interesser' : 'Aksjeeierskap uten rolle (aksjonærregisteret er ikke lagt inn), og interesser'} hos ektefelle, familie og nære venner.</li>
     <li>Kjøp under terskelverdi og faktiske utbetalinger – Doffin viser bare kunngjorte anskaffelser.</li>

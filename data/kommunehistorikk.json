@@ -1,0 +1,8 @@
+{
+  "_om": "Kommuner som er slått sammen. Forgjengernes kontrakter og klagesaker hentes under den nye kommunen. Org.nr. er hentet fra oppdragsgiverfeltet i Doffin.",
+  "3205": { "opprettet": "2020-01-01", "forgjengere": [
+    { "navn": "Skedsmo", "knr": "0231", "orgnr": "938275130" },
+    { "navn": "Fet", "knr": "0227", "orgnr": "964949115" },
+    { "navn": "Sørum", "knr": "0226", "orgnr": "942645295" }
+  ] }
+}
