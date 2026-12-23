@@ -8,6 +8,7 @@ const lenke = (url, tekst) => (/^https:\/\//.test(url ?? '') ? `<a href="${esc(u
 const ALVOR = {
   ROLLE_HOS_LEVERANDOR: { hoy: 'Ledende rolle hos leverandør', middels: 'Rolle hos leverandør', uavklart: 'Ubekreftet identitet' },
   EGET_FORETAK: { hoy: 'Annet foretak, samme adresse', middels: 'Annet foretak', uavklart: 'Ubekreftet' },
+  MULIG_NAERSTAAENDE: { uavklart: 'Mulig nærstående, ubekreftet' },
   EIER_HOS_LEVERANDOR: { hoy: 'Eier hos leverandør', middels: 'Mindre eierandel hos leverandør' },
   FELLES_ETTERNAVN: { uavklart: 'Mulig slektskap' },
 };
@@ -192,6 +193,7 @@ const visninger = {
     <h2>Hva siden viser</h2>
     <ul><li><strong>Rolle hos leverandør:</strong> en folkevalgt har en registrert rolle i en virksomhet som står som vinner av en kunngjort kontrakt med kommunen.</li>
     <li><strong>Annet foretak:</strong> en person i styret eller ledelsen i et kommunalt eid selskap har i samme tidsrom vært innehaver, leder eller eier i et privat foretak som er registrert på selskapets adresse, eller som driver med utbygging, anlegg, håndverk eller eiendomsdrift. Leder- og styreverv som en daglig leder har i private selskaper, tas alltid med. Slettede selskaper er med der historikken er hentet.</li>
+    <li><strong>Mulig nærstående:</strong> en person med samme etternavn som en folkevalgt, og med rolle i samme private foretak som den folkevalgte, har en ledende rolle hos en leverandør. Slektskap og ekteskap står ikke i åpne registre, så dette er bare et holdepunkt og er alltid merket ubekreftet. Personen navngis ikke her; styret kan slås opp i Brønnøysundregistrene.</li>
     <li><strong>Eier hos leverandør:</strong> en folkevalgt eier minst 5 prosent av en leverandør, direkte eller gjennom et holdingselskap. Krever at aksjonærregisteret er lagt inn.</li>
     <li><strong>Mulig slektskap:</strong> daglig leder eller styreleder og et annet styremedlem i et kommunalt eid selskap har samme etternavn i samme periode.</li>
     <li><strong>Dokumenterte saker:</strong> avgjørelser fra KOFA hentes automatisk. Andre saker (dommer, lovlighetskontroller, revisjonsrapporter) registreres manuelt og må ha kilde.</li></ul>
@@ -218,13 +220,130 @@ const visninger = {
   },
 };
 
+// ---------- Forbindelser: nettverk av kommunen, personer og virksomheter ----------
+const nokkel = (n) => 'p:' + String(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zæøå]+/g, ' ').trim();
+function lagNett() {
+  const k = data.kommuner.find((x) => x.knr === st.knr);
+  const noder = new Map(), kanter = new Map();
+  const node = (id, x) => { if (!noder.has(id)) noder.set(id, { id, ...x }); else if (x.type === 'folkevalgt') Object.assign(noder.get(id), x); return noder.get(id); };
+  const kant = (a, b, tekst, svak = false) => { const n = `${a}|${b}`; const e = kanter.get(n) ?? { a, b, tekster: [], svak }; if (!e.tekster.includes(tekst)) e.tekster.push(tekst); e.svak = e.svak && svak; kanter.set(n, e); };
+  node('k', { type: 'kommune', navn: `${k.navn} kommune` });
+  const kommunale = new Set(iKommune(data.kommunaleSelskaper).map((x) => x.orgnr));
+  const leverandor = new Map();
+  for (const c of iKommune(data.kontrakter)) for (const v of c.vinnere) if (v.orgnr) leverandor.set(v.orgnr, (leverandor.get(v.orgnr) ?? 0) + 1);
+  const foretak = (orgnr) => node('o:' + orgnr, { type: kommunale.has(orgnr) ? 'kommunalt' : leverandor.has(orgnr) ? 'leverandor' : 'annet', orgnr, navn: selskap(orgnr).navn ?? iKommune(data.kommunaleSelskaper).find((x) => x.orgnr === orgnr)?.navn ?? orgnr });
+  for (const x of iKommune(data.kommunaleSelskaper)) { foretak(x.orgnr); kant('k', 'o:' + x.orgnr, x.eierandel ? `eier ${x.eierandel} %` : 'kommunalt eid'); }
+  for (const p of iKommune(data.folkevalgte)) {
+    const id = nokkel(p.navn);
+    node(id, { type: 'folkevalgt', navn: p.navn, personId: p.id });
+    kant('k', id, (p.verv ?? 'folkevalgt').toLowerCase());
+    for (const r of p.roller) { foretak(r.orgnr); kant(id, 'o:' + r.orgnr, r.rolle.toLowerCase(), r.identitet !== 'sterk'); }
+    for (const e of p.eierskap ?? []) { foretak(e.orgnr); kant(id, 'o:' + e.orgnr, 'eier', e.identitet !== 'sterk'); }
+  }
+  for (const x of iKommune(data.kommunaleSelskaper)) for (const p of x.personer) {
+    if (/\d|^(representant|fratr|signatur|revisor|prokura|org\b)/i.test(p.navn)) continue; // rester fra kunngjøringstekst, ikke personnavn
+    const roller = [...new Set(p.perioder.filter((q) => q.rollekode !== 'VARA').map((q) => ROLLENAVN[q.rollekode] ?? q.rollekode))];
+    if (!roller.length) continue;
+    const id = nokkel(p.navn);
+    node(id, { type: 'person', navn: p.navn });
+    kant(id, 'o:' + x.orgnr, roller.join(', ').toLowerCase() + (p.perioder.some((q) => !q.til) ? '' : ' (tidligere)'));
+    for (const r of p.andre ?? []) { if (kommunale.has(r.orgnr)) continue; foretak(r.orgnr); kant(id, 'o:' + r.orgnr, r.rolle.toLowerCase(), r.identitet !== 'sterk'); }
+  }
+  for (const [orgnr, n] of leverandor) if (noder.has('o:' + orgnr)) kant('k', 'o:' + orgnr, `${n} kunngjort${n > 1 ? 'e' : ''} kontrakt${n > 1 ? 'er' : ''}`);
+  // Beskjær: behold bare noder som binder noe sammen (ellers blir bildet en liste over alle roller).
+  let endret = true;
+  const grad = () => { const g = new Map(); for (const e of kanter.values()) { g.set(e.a, (g.get(e.a) ?? 0) + 1); g.set(e.b, (g.get(e.b) ?? 0) + 1); } return g; };
+  while (endret) {
+    endret = false;
+    const g = grad();
+    for (const n of [...noder.values()]) {
+      const d = g.get(n.id) ?? 0;
+      const behold = n.type === 'kommune' || n.type === 'kommunalt' || d >= 2;
+      if (!behold) { noder.delete(n.id); for (const [key, e] of kanter) if (e.a === n.id || e.b === n.id) kanter.delete(key); endret = true; }
+    }
+  }
+  return { noder: [...noder.values()], kanter: [...kanter.values()] };
+}
+const ROLLENAVN = { DAGL: 'Daglig leder', LEDE: 'Styreleder', NEST: 'Nestleder', MEDL: 'Styremedlem', INNH: 'Innehaver' };
+const NODETYPE = { kommune: 'Kommunen', folkevalgt: 'Folkevalgt', person: 'Person i kommunalt eid selskap', kommunalt: 'Kommunalt eid selskap', leverandor: 'Leverandør til kommunen', annet: 'Annen virksomhet' };
+function plasser(nett) {
+  const { noder, kanter } = nett, n = noder.length, B = n > 90 ? 1500 : 1000, H = n > 90 ? 1150 : 720, ix = new Map(noder.map((x, i) => [x.id, i]));
+  noder.forEach((x, i) => { const v = (i / n) * 2 * Math.PI, r = x.type === 'kommune' ? 0 : 200 + (i % 7) * 25; x.x = Math.cos(v) * r; x.y = Math.sin(v) * r; });
+  const ideal = 90;
+  for (let it = 0; it < 500; it++) {
+    const t = 40 * (1 - it / 500) + 1, dx = new Float64Array(n), dy = new Float64Array(n);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      let ax = noder[i].x - noder[j].x, ay = noder[i].y - noder[j].y; const d2 = ax * ax + ay * ay || 0.01, d = Math.sqrt(d2), f = (ideal * ideal) / d2;
+      ax *= f; ay *= f; dx[i] += ax; dy[i] += ay; dx[j] -= ax; dy[j] -= ay;
+    }
+    for (const e of kanter) {
+      const i = ix.get(e.a), j = ix.get(e.b); const ax = noder[i].x - noder[j].x, ay = noder[i].y - noder[j].y, d = Math.sqrt(ax * ax + ay * ay) || 0.01, f = d / ideal * (e.a === 'k' || e.b === 'k' ? 0.35 : 1);
+      dx[i] -= (ax / d) * f * d * 0.5; dy[i] -= (ay / d) * f * d * 0.5; dx[j] += (ax / d) * f * d * 0.5; dy[j] += (ay / d) * f * d * 0.5;
+    }
+    for (let i = 0; i < n; i++) {
+      dx[i] -= noder[i].x * 0.006; dy[i] -= noder[i].y * 0.009;
+      const d = Math.sqrt(dx[i] * dx[i] + dy[i] * dy[i]) || 0.01, s = Math.min(d, t) / d;
+      noder[i].x += dx[i] * s; noder[i].y += dy[i] * s;
+    }
+  }
+  const xs = noder.map((x) => x.x), ys = noder.map((x) => x.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const m = 60, sk = Math.min((B - 2 * m) / (x1 - x0 || 1), (H - 2 * m) / (y1 - y0 || 1));
+  for (const x of noder) { x.x = m + (x.x - x0) * sk + (B - 2 * m - (x1 - x0) * sk) / 2; x.y = m + (x.y - y0) * sk + (H - 2 * m - (y1 - y0) * sk) / 2; }
+  return { B, H };
+}
+let nett = null;
+function nodeLenke(x) {
+  if (x.type === 'folkevalgt') return `<a href="#/folkevalgt/${encodeURIComponent(x.personId)}">${esc(x.navn)}</a>`;
+  if (x.type === 'kommunalt') return `<a href="#/selskap/${x.orgnr}">${esc(x.navn)}</a>`;
+  return x.orgnr ? brreg(x.orgnr, x.navn) : esc(x.navn);
+}
+function nodeDetalj(id) {
+  const x = nett.noder.find((n) => n.id === id);
+  const naboer = nett.kanter.filter((e) => e.a === id || e.b === id).map((e) => ({ e, y: nett.noder.find((n) => n.id === (e.a === id ? e.b : e.a)) })).sort((a, b) => a.y.navn.localeCompare(b.y.navn, 'nb'));
+  return `<h2>${nodeLenke(x)}</h2><p class="meta">${esc(NODETYPE[x.type])} · ${naboer.length} forbindelse${naboer.length === 1 ? '' : 'r'}</p>
+  <ul>${naboer.map(({ e, y }) => `<li>${nodeLenke(y)} <span class="meta">– ${esc(e.tekster.join(', '))}${e.svak ? ' · kun navnetreff' : ''}</span></li>`).join('')}</ul>`;
+}
+visninger.forbindelser = () => {
+  nett = lagNett();
+  const { B, H } = plasser(nett);
+  const pos = new Map(nett.noder.map((x) => [x.id, x]));
+  const grad = new Map(); for (const e of nett.kanter) { grad.set(e.a, (grad.get(e.a) ?? 0) + 1); grad.set(e.b, (grad.get(e.b) ?? 0) + 1); }
+  const sok = st.q ? st.q.toLowerCase() : null;
+  const merk = (x) => nett.noder.length <= 30 || x.type === 'kommune' || (x.type === 'kommunalt' && nett.noder.length <= 90) || (sok && x.navn.toLowerCase().includes(sok));
+  const kort = (t) => (t.length > 26 ? t.slice(0, 24) + '…' : t);
+  const form = (x) => { const r = x.type === 'kommune' ? 13 : 7; return x.type === 'folkevalgt' || x.type === 'person' || x.type === 'kommune' ? `<circle r="${r}"/>` : `<rect x="-7" y="-7" width="14" height="14" rx="2"/>`; };
+  const typer = ['folkevalgt', 'person', 'kommunalt', 'leverandor', 'annet'].filter((t) => nett.noder.some((x) => x.type === t));
+  return `<h1>Forbindelser</h1>
+  <p class="ingress">Kommunen, personene og virksomhetene som er knyttet sammen gjennom verv, roller, eierskap og kontrakter. Bare det som binder minst to andre sammen, er tegnet inn. Velg en node for å se navn og forbindelser, eller bruk søkefeltet for å finne en person eller virksomhet.</p>
+  <div class="graf-tegn">${typer.map((t) => `<span><svg width="16" height="16" viewBox="-9 -9 18 18" class="n-${t}" aria-hidden="true">${form({ type: t })}</svg>${esc(NODETYPE[t])}</span>`).join('')}<span><svg width="26" height="16" aria-hidden="true"><line x1="1" y1="8" x2="25" y2="8" class="kant svak"/></svg>Kun navnetreff</span></div>
+  <div class="graf"><svg id="graf" viewBox="0 0 ${B} ${H}" role="img" aria-label="Nettverk av forbindelser. Samme innhold finnes i tabellen under.">
+    <g>${nett.kanter.map((e) => { const a = pos.get(e.a), b = pos.get(e.b); return `<line class="kant${e.svak ? ' svak' : ''}${e.a === 'k' ? ' fra-k' : ''}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`; }).join('')}</g>
+    <g>${nett.noder.map((x) => `<g class="node n-${x.type}${sok && !x.navn.toLowerCase().includes(sok) ? ' dempet' : ''}" data-id="${esc(x.id)}" transform="translate(${x.x.toFixed(1)},${x.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(x.navn)}, ${esc(NODETYPE[x.type])}"><title>${esc(x.navn)} (${esc(NODETYPE[x.type])})</title><circle class="treffflate" r="14"/>${form(x)}<text class="${merk(x) ? 'fast' : ''}" y="${x.type === 'kommune' ? -18 : -11}" text-anchor="middle">${esc(kort(x.navn))}</text></g>`).join('')}</g>
+  </svg></div>
+  <div id="graf-detalj" class="kort" aria-live="polite"><p class="meta">Ingen node er valgt.</p></div>
+  <details class="graf-tabell"><summary>Vis forbindelsene som tabell (${nett.kanter.length})</summary><div class="tabell"><table><thead><tr><th>Fra</th><th>Til</th><th>Forbindelse</th></tr></thead><tbody>
+  ${nett.kanter.map((e) => `<tr><td>${nodeLenke(pos.get(e.a))}</td><td>${nodeLenke(pos.get(e.b))}</td><td>${esc(e.tekster.join(', '))}${e.svak ? ' <span class="brikke">Kun navnetreff</span>' : ''}</td></tr>`).join('')}
+  </tbody></table></div></details>
+  <p class="liten">En forbindelse er en registrert opplysning, ikke en påstand om noe ulovlig. Personer i kommunalt eide selskaper er koblet på navn, og kan i enkelte tilfeller være forvekslet med andre med samme navn.</p>`;
+};
+function velgNode(id) {
+  const svg = $('#graf'); if (!svg || !nett) return;
+  const naboer = new Set([id]);
+  for (const l of svg.querySelectorAll('.kant')) { const paa = l.dataset.a === id || l.dataset.b === id; l.classList.toggle('aktiv', paa); if (paa) { naboer.add(l.dataset.a); naboer.add(l.dataset.b); } }
+  for (const g of svg.querySelectorAll('.node')) { g.classList.toggle('valgt', g.dataset.id === id); g.classList.toggle('utenfor', !naboer.has(g.dataset.id)); }
+  svg.classList.add('har-valg');
+  $('#graf-detalj').innerHTML = nodeDetalj(id);
+}
+document.addEventListener('click', (h) => { const g = h.target.closest?.('#graf .node'); if (g) velgNode(g.dataset.id); });
+document.addEventListener('keydown', (h) => { const g = h.target.closest?.('#graf .node'); if (g && (h.key === 'Enter' || h.key === ' ')) { h.preventDefault(); velgNode(g.dataset.id); } });
+
 function tegn() {
   const [, navn = 'oversikt', arg] = location.hash.split('/');
   const vis = visninger[navn] ?? visninger.oversikt;
   $('#innhold').innerHTML = vis(arg ? decodeURIComponent(arg) : undefined);
   const ant = { indikatorer: iKommune(data.indikatorer).length, folkevalgte: iKommune(data.folkevalgte).length, selskaper: iKommune(data.kommunaleSelskaper).length, kontrakter: iKommune(data.kontrakter).length, saker: iKommune(data.saker).length };
   const aktiv = navn === 'folkevalgt' ? 'folkevalgte' : navn === 'selskap' ? 'selskaper' : visninger[navn] ? navn : 'oversikt';
-  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['kontrakter', 'Kontrakter'], ['metode', 'Metode']]
+  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['metode', 'Metode']]
     .map(([id, t]) => `<a href="#/${id}"${id === aktiv ? ' aria-current="page"' : ''}>${t}${id in ant ? `<span class="ant">${ant[id]}</span>` : ''}</a>`).join('');
 }
 
@@ -242,7 +361,7 @@ async function start() {
   $('#kommune').addEventListener('change', (e) => { st.knr = e.target.value; st.kat = 'alle'; tegn(); });
   $('#sok').addEventListener('input', (e) => {
     st.q = e.target.value.trim();
-    if (st.q && !/^#\/(indikatorer|folkevalgte|selskaper|kontrakter|saker)$/.test(location.hash)) location.hash = '#/folkevalgte'; else tegn();
+    if (st.q && !/^#\/(indikatorer|folkevalgte|selskaper|kontrakter|saker|forbindelser)$/.test(location.hash)) location.hash = '#/folkevalgte'; else tegn();
   });
   $('#innhold').addEventListener('click', (e) => { const k = e.target.closest('[data-kat]')?.dataset.kat; if (k) { st.kat = k; tegn(); } });
   addEventListener('hashchange', () => { tegn(); scrollTo(0, 0); });

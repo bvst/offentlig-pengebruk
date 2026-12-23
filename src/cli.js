@@ -7,7 +7,7 @@ import { hentKontrakter } from './kilder/doffin.js';
 import { hentSaker } from './kilder/kofa.js';
 import { finnSlettedeIKommune, hentHistorikk } from './kilder/kunngjoringer.js';
 import { finnEierskap, finnFiler } from './kilder/aksjonaerer.js';
-import { navnForenlig, normaliser } from './lib/navn.js';
+import { identitet, navnForenlig, normaliser } from './lib/navn.js';
 import { lesCsv } from './lib/csv.js';
 import { personerISelskap } from './selskaper.js';
 
@@ -74,6 +74,41 @@ async function hent() {
         if (new Set(svake.map((x) => x.registrertFodselsaar)).size > 1) r = r.filter((x) => x.identitet !== 'svak');
         if (r.length) personer[p.id] = r.map(({ registrertFodselsaar, ...x }) => x);
       }
+      // Mulige nærstående: personer med samme etternavn som sitter i samme private foretak som en folkevalgt.
+      // Slektskap står ikke i åpne registre, så dette er bare et holdepunkt. Bare roller hos kommunens
+      // leverandører tas vare på.
+      const leverandorer = new Set(vinnere.map((v) => v.orgnr).filter(Boolean));
+      const kandidater = new Map();
+      const sisteNavn = (n) => normaliser(n).split(' ').at(-1);
+      for (const p of folkevalgte) {
+        for (const r of personer[p.id] ?? []) {
+          if (r.identitet !== 'sterk') continue;
+          selskaper[r.orgnr] ??= await hentEnhet(r.orgnr);
+          if (!['AS', 'ENK', 'ANS', 'DA', 'KS'].includes(selskaper[r.orgnr]?.orgformKode)) continue;
+          for (const x of await hentRollerForEnhet(r.orgnr)) {
+            if (!x.fodselsdato || !x.etternavn || sisteNavn(x.etternavn) !== sisteNavn(p.etternavn) || identitet(p, x)) continue;
+            const id = `naer-${normaliser(`${x.fornavn} ${x.etternavn}`).replace(/ /g, '-')}-${x.fodselsdato}`;
+            const k = kandidater.get(id) ?? { id, fornavn: x.fornavn, etternavn: x.etternavn, fodselsdato: x.fodselsdato, felles: [] };
+            if (!k.felles.some((f) => f.personId === p.id && f.orgnr === r.orgnr)) k.felles.push({ personId: p.id, orgnr: r.orgnr });
+            kandidater.set(id, k);
+          }
+        }
+      }
+      const naerstaaende = {};
+      if (kandidater.size) {
+        const nt = await finnRollerIFil(rollefil, [...kandidater.values()]);
+        for (const k of kandidater.values()) {
+          const hos = nt.get(k.id).filter((r) => r.identitet === 'sterk' && leverandorer.has(r.orgnr)).map(({ registrertFodselsaar, registrertNavn, ...r }) => r);
+          for (const f of k.felles) {
+            const andre = hos.filter((r) => !(personer[f.personId] ?? []).some((x) => x.orgnr === r.orgnr));
+            if (andre.length) (naerstaaende[f.personId] ??= []).push({ fellesOrgnr: f.orgnr, roller: andre });
+          }
+        }
+        for (const o of Object.values(naerstaaende).flat().flatMap((n) => n.roller.map((r) => r.orgnr))) selskaper[o] ??= await hentEnhet(o);
+        logg(`Mulige nærstående: ${kandidater.size} personer med samme etternavn og felles foretak; ${Object.keys(naerstaaende).length} folkevalgte har en slik person hos en leverandør`);
+      }
+      await skriv('naerstaaende.json', { hentet: naa, personer: naerstaaende });
+
       // Personer som bare er kjent ved navn (fra kunngjøringer): behold kun treff i samme kommune.
       const lokale = styrende.length ? await hentForetakIKommune(knr) : new Map();
       for (const p of styrende) {
@@ -134,7 +169,7 @@ async function hent() {
       } else if (knr === knrListe[0]) logg('Ingen aksjonærfiler i data/innsendt/aksjonaerer/ (se LESMEG.md der). Eierskap uten rolle fanges ikke opp.');
 
       for (const orgnr of new Set(Object.values(personer).flat().map((r) => r.orgnr))) selskaper[orgnr] ??= await hentEnhet(orgnr);
-      for (const orgnr of Object.keys(selskaper)) if (!Object.values(personer).flat().some((r) => r.orgnr === orgnr) && !styrende.some((p) => p.andreRoller?.some((r) => r.orgnr === orgnr)) && !Object.values(eierskap).flat().some((e) => e.orgnr === orgnr)) delete selskaper[orgnr];
+      for (const orgnr of Object.keys(selskaper)) if (!Object.values(personer).flat().some((r) => r.orgnr === orgnr) && !styrende.some((p) => p.andreRoller?.some((r) => r.orgnr === orgnr)) && !Object.values(eierskap).flat().some((e) => e.orgnr === orgnr) && !Object.values(naerstaaende).flat().some((n) => n.fellesOrgnr === orgnr || n.roller.some((r) => r.orgnr === orgnr))) delete selskaper[orgnr];
       logg(`Roller: ${Object.keys(personer).length} av ${folkevalgte.length} folkevalgte har registrerte roller (${Object.keys(selskaper).length} enheter totalt)`);
     }
     await skriv('roller.json', { hentet: folkevalgte.length ? naa : null, personer, selskaper });

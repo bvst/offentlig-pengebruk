@@ -51,7 +51,8 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     fulleSelskaper.push(...kommunale.selskaper);
     const folkevalgte = await lesAlleFolkevalgte(path.join(rot, 'innsendt', knr), knr);
     const eier = await lesJson(path.join(raa, knr, 'eierskap.json'), { personer: {}, aar: [] });
-    for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; }
+    const naer = await lesJson(path.join(raa, knr, 'naerstaaende.json'), { personer: {} });
+    for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; p.naerstaaende = naer.personer[p.id] ?? []; }
     Object.assign(data.selskaper, roller.selskaper);
     data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
     data.folkevalgte.push(...folkevalgte);
@@ -71,7 +72,8 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   data.kommunaleSelskaper = fulleSelskaper.map((s) => ({
     orgnr: s.orgnr, knr: s.knr, navn: s.navn, orgform: s.orgform ?? null, naering: s.naering ?? null, slettedato: s.slettedato ?? null,
     eierandel: s.eierandel ?? null, kildeUrl: s.kildeUrl ?? null,
-    personer: s.personer.map((p) => ({ navn: p.navn, perioder: p.perioder.map(({ rollekode, fra, til }) => ({ rollekode, fra, til })) })),
+    personer: s.personer.map((p) => ({ navn: p.navn, perioder: p.perioder.map(({ rollekode, fra, til }) => ({ rollekode, fra, til })),
+      andre: (p.andreRoller ?? []).filter((r) => data.selskaper[r.orgnr]).map(({ orgnr, rolle, rollekode, identitet }) => ({ orgnr, rolle, rollekode, identitet })) })),
   })).sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
   const rang = { hoy: 0, middels: 1, uavklart: 2 };
   data.indikatorer = [...lagIndikatorer(data), ...lagSelskapsindikatorer({ kommunaleSelskaper: fulleSelskaper, selskaper: data.selskaper })].sort((a, b) => rang[a.alvor] - rang[b.alvor]);

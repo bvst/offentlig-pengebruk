@@ -76,3 +76,35 @@ details.for { margin-top: .6rem; border-top: 1px solid var(--strek); padding-top
 details.for summary { cursor: pointer; font-weight: 600; color: var(--aksent); }
 details.for li { margin: .35rem 0; }
 .liten { color: var(--dempet); font-size: .85rem; }
+
+/* Forbindelser (nettverk) */
+:root { --n-person: #257de0; --n-kommunalt: #f47230; --n-leverandor: #00b894; --n-annet: #8a8f98; }
+@media (prefers-color-scheme: dark) { :root { --n-person: #338ced; --n-kommunalt: #e76624; --n-leverandor: #00a888; --n-annet: #7b828c; } }
+.graf { background: var(--flate); border: 1px solid var(--strek); border-radius: 6px; overflow-x: auto; }
+.graf svg { display: block; width: 100%; min-width: 720px; height: auto; }
+.graf .kant { stroke: var(--dempet); stroke-width: 1; opacity: .45; }
+.kant.svak { stroke-dasharray: 4 3; stroke: var(--dempet); stroke-width: 1.5; }
+.graf .kant.fra-k { opacity: .18; }
+.graf .kant.aktiv { opacity: 1; stroke: var(--blekk); stroke-width: 2; }
+.graf .node { cursor: pointer; }
+.graf .node .treffflate { fill: transparent; stroke: none; }
+.graf .node circle:not(.treffflate), .graf .node rect { stroke: var(--flate); stroke-width: 2; }
+.n-kommune circle:not(.treffflate) { fill: var(--blekk); }
+.n-folkevalgt circle:not(.treffflate) { fill: var(--n-person); }
+.graf .n-person circle:not(.treffflate), .graf-tegn .n-person circle { fill: var(--flate); stroke: var(--n-person); stroke-width: 2.5; }
+.n-kommunalt rect { fill: var(--n-kommunalt); }
+.n-leverandor rect { fill: var(--n-leverandor); }
+.n-annet rect { fill: var(--n-annet); }
+.graf .node text { font: 11px var(--sans); fill: var(--blekk); paint-order: stroke; stroke: var(--flate); stroke-width: 3px; pointer-events: none; }
+.graf .node.dempet, .graf svg.har-valg .node.utenfor { opacity: .2; }
+.graf .node.valgt circle:not(.treffflate), .graf .node.valgt rect, .graf .node:focus-visible circle:not(.treffflate), .graf .node:focus-visible rect { stroke: var(--blekk); stroke-width: 3; }
+.graf .node:focus { outline: none; }
+.graf-tegn { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin: .75rem 0; font-size: .88rem; color: var(--dempet); }
+.graf-tegn span { display: inline-flex; align-items: center; gap: .35rem; }
+#graf-detalj { margin-top: 1rem; }
+#graf-detalj h2 { margin: 0 0 .2rem; font-size: 1.1rem; }
+.graf-tabell { margin-top: 1rem; }
+.graf-tabell summary { cursor: pointer; color: var(--aksent); }
+.graf .node text { display: none; }
+.graf .node text.fast, .graf .node.valgt text, .graf svg.har-valg .node:not(.utenfor) text, .graf .node:hover text, .graf .node:focus-visible text { display: block; }
+.graf svg.har-valg .node.utenfor text { display: none; }
