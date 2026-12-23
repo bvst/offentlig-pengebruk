@@ -34,6 +34,13 @@ export async function lesAlleFolkevalgte(mappe, knr) {
   return [...await lesFolkevalgte(path.join(mappe, 'folkevalgte.csv'), knr), ...utvalg, ...await lesFolkevalgte(path.join(mappe, 'folkevalgte-tidligere.csv'), knr)];
 }
 
+/** Kommunens direkte eierandel i prosent som tall («51 %», «33,3») – null når den ikke er dokumentert. */
+export function eierandelTall(v) {
+  const m = String(v ?? '').replace(',', '.').match(/\d+(\.\d+)?/);
+  const n = m ? Number(m[0]) : NaN;
+  return n >= 0 && n <= 100 ? n : null;
+}
+
 /** ROBEK-status for en kommune ut fra den innsendte listen. Uten liste vises ingenting. */
 export function robekStatus(liste, knr) {
   if (!liste?.oppdatert || !Array.isArray(liste.kommuner)) return null;
@@ -76,6 +83,12 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     const kontrakter = await lesJson(path.join(raa, knr, 'kontrakter.json'), { kontrakter: [] });
     const kofa = await lesJson(path.join(raa, knr, 'kofa.json'), { saker: [] });
     const kommunale = await lesJson(path.join(raa, knr, 'kommunaleSelskaper.json'), { selskaper: [] });
+    // Eierskap føres for hånd i selskaper.csv, og gjelder uten at rådataene må hentes på nytt.
+    const eierliste = lesCsv(await readFile(path.join(rot, 'innsendt', knr, 'selskaper.csv'), 'utf8').catch(() => ''));
+    for (const sel of kommunale.selskaper) {
+      const e = eierliste.find((r) => String(r.orgnr ?? '').replace(/\D/g, '') === sel.orgnr);
+      if (e) Object.assign(sel, { eierandel: e.eierandel || null, eier: e.eier || null, kildeUrl: e.kilde || null });
+    }
     fulleSelskaper.push(...kommunale.selskaper);
     const folkevalgte = await lesAlleFolkevalgte(path.join(rot, 'innsendt', knr), knr);
     const eier = await lesJson(path.join(raa, knr, 'eierskap.json'), { personer: {}, aar: [] });
@@ -103,7 +116,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   data.kontrakter.sort((a, b) => String(b.dato ?? '').localeCompare(String(a.dato ?? '')));
   data.kommunaleSelskaper = fulleSelskaper.map((s) => ({
     orgnr: s.orgnr, knr: s.knr, navn: s.navn, orgform: s.orgform ?? null, naering: s.naering ?? null, slettedato: s.slettedato ?? null,
-    eierandel: s.eierandel ?? null, kildeUrl: s.kildeUrl ?? null,
+    eierandel: eierandelTall(s.eierandel), eier: s.eier ?? null, kildeUrl: s.kildeUrl ?? null,
     personer: s.personer.map((p) => ({ navn: p.navn, perioder: p.perioder.map(({ rollekode, fra, til }) => ({ rollekode, fra, til })),
       andre: (p.andreRoller ?? []).filter((r) => data.selskaper[r.orgnr]).map(({ orgnr, rolle, rollekode, identitet }) => ({ orgnr, rolle, rollekode, identitet })) })),
   })).sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));

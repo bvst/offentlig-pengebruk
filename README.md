@@ -42,6 +42,9 @@ Se `data/innsendt/LESMEG.md`.
   kandidatlister med fødselsår for 2023 på valg.no, som kan brukes som kilde.
 - `data/innsendt/<knr>/selskaper.csv` – kommunalt eide selskaper som ikke finnes automatisk, for
   eksempel slettede selskaper (`orgnr;navn;eierandel;kilde`).
+  Samme fil fører eierskapet: `eierandel` er kommunens direkte andel i prosent, `eier` er fritekst om
+  øvrige eller indirekte eiere, og `kilde` er lenken som dokumenterer det. Uten rad står selskapet som
+  «ikke dokumentert».
 - `data/innsendt/aksjonaerer/*.csv` – uttrekk fra Skatteetatens aksjonærregister (bestilles, se
   `LESMEG.md` i mappen). Gir eierskap direkte og gjennom holdingselskap. Filene sjekkes ikke inn.
   Importen er skrevet etter Skatteetatens feltbeskrivelse og er ikke prøvd mot en ekte fil ennå.

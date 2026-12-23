@@ -189,3 +189,15 @@ h2.forst { margin-top: 1.2rem; }
 td.meta { color: var(--dempet); font-size: .88rem; }
 details.graf-tabell + details.graf-tabell { margin-top: .6rem; }
 details.graf-tabell[open] summary { margin-bottom: .5rem; }
+
+/* Kommunens eierandel */
+.eier { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; min-width: 9rem; }
+.eier strong { font-variant-numeric: tabular-nums; min-width: 3.4rem; }
+.eierbar { display: inline-block; width: 5rem; height: .5rem; background: var(--strek); border-radius: 3px; overflow: hidden; }
+.eierbar > span { display: block; height: 100%; background: var(--n-kommunalt); border-radius: 3px; }
+.eier.stor strong { font-family: var(--serif); font-size: 1.9rem; line-height: 1; }
+.eier.stor .eierbar { width: min(16rem, 60%); height: .7rem; }
+.eierboks { background: var(--flate); border: 1px solid var(--strek); border-left: 4px solid var(--n-kommunalt); border-radius: 4px; padding: .8rem 1rem; margin: 0 0 1.2rem; max-width: 40rem; }
+.eierboks h2 { font-family: var(--sans); font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--dempet); margin: 0 0 .4rem; }
+.boks .eierlinje { font-weight: 600; color: var(--blekk); }
+.eiernote { flex-basis: 100%; }

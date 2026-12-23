@@ -1,2 +1,3 @@
-orgnr;navn;eierandel;kilde
-961597412;Tempelseter Vann og Avløp AS;51 %;https://www.sigdal.kommune.no/artikkel/pressemelding-%E2%80%93oppfoelging-av-undersoekelsen-av-tempelseter-vann-og-avloepsselskap-as-prestfoss-18-desember-2026
+orgnr;navn;eierandel;eier;kilde
+961597412;Tempelseter Vann og Avløp AS;51,05;resten private aksjonærer;https://vkrevisjon.no/wp-content/uploads/2024/02/2023-Sigdal-kommune-eierskapskontroll.pdf
+976685741;Eggedal Vann- og Avløpsselskap AS;52,11;tallet gjelder før fusjonen i 2025 (da Haglebu VA) – resten private hytte- og grunneiere;https://vkrevisjon.no/wp-content/uploads/2024/02/2023-Sigdal-kommune-eierskapskontroll.pdf

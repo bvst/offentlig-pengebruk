@@ -60,6 +60,18 @@ function protokollFunn(i) {
     ${rest.length ? `<details><summary>${rel.length ? 'Andre saker' : 'Saker'} der virksomheten bare er omtalt (${rest.length})</summary><ul>${rest.map((s) => protokollSak(s, navn)).join('')}</ul></details>` : ''}
     <p class="liten">Maskinelt søk i ${f.antallLest} protokoller${f.fra ? ` siden ${dato(f.fra)}` : ''}. Saker der virksomheten ikke er nevnt ved navn, fanges ikke opp. <a href="#/moter">Alle funn fra møteprotokollene</a></p></div>`;
 }
+// Hvem som eier et kommunalt eid selskap. Uten dokumentasjon sies det rett ut at eierandelen ikke er kjent.
+const andel = (n) => `${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
+function eierskap(x) {
+  if (x.eierandel > 0) return { kort: `Kommunen eier ${andel(x.eierandel)}`, kjent: true };
+  if (x.eier) return { kort: `Eies av ${x.eier}`, kjent: true };
+  return { kort: 'Eierandel ikke dokumentert', kjent: false };
+}
+function eierVisning(x, stor = false) {
+  const e = eierskap(x), kilde = x.kildeUrl && !data.demo ? ` <span class="liten">(${lenke(x.kildeUrl, 'kilde')})</span>` : '';
+  if (x.eierandel > 0) return `<div class="eier${stor ? ' stor' : ''}"><strong>${andel(x.eierandel)}</strong><span class="eierbar" role="img" aria-label="Kommunen eier ${andel(x.eierandel)}"><span style="width:${x.eierandel}%"></span></span><span class="liten">${stor ? 'eies direkte av kommunen' : 'kommunen'}</span>${x.eier ? `<span class="liten eiernote">${esc(x.eier[0].toUpperCase() + x.eier.slice(1))}</span>` : ''}${kilde}</div>`;
+  return `<div class="eier${stor ? ' stor' : ''}">${e.kjent ? `<span><span class="brikke">Indirekte / annen eier</span><br>${esc(e.kort)}</span>${kilde}` : `<span class="brikke">Ikke dokumentert</span>${stor ? '<span class="liten">Enhetsregisteret fører selskapet som kommunalt eid, men sier ikke hvem som eier eller hvor mye.</span>' : ''}`}</div>`;
+}
 // Personen en indikator gjelder: navn slik det vises, og nøkkelen til noden i Forbindelser.
 const enkeltNavn = (n) => String(n).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
 function indikatorPerson(i) {
@@ -180,9 +192,9 @@ const visninger = {
     const ant = (x) => data.indikatorer.filter((i) => (i.selskapOrgnre ?? [i.selskapOrgnr]).includes(x.orgnr)).length;
     sel.sort((a, b) => ant(b) - ant(a) || a.navn.localeCompare(b.navn, 'nb'));
     return `<h1>Kommunalt eide selskaper</h1>
-    <p class="ingress">Selskaper i kommunen som Enhetsregisteret fører som kommunalt eide, pluss selskaper som er lagt inn for hånd. Eieren kan være en annen kommune eller fylkeskommunen. Styrehistorikken er hentet fra Brønnøysundregistrenes kunngjøringer.</p>
-    ${sel.length ? `<div class="tabell"><table><thead><tr><th>Selskap</th><th>Virksomhet</th><th>Status</th><th class="num">Personer over tid</th><th class="num">Indikatorer</th></tr></thead><tbody>
-    ${sel.map((x) => `<tr><td><a href="#/selskap/${esc(x.orgnr)}">${esc(x.navn)}</a>${x.eierandel ? `<br><span class="liten">Kommunens eierandel: ${esc(x.eierandel)}</span>` : ''}</td><td>${esc(x.naering ?? '–')}</td><td>${x.slettedato ? 'Slettet ' + dato(x.slettedato) : 'Aktivt'}</td><td class="num">${x.personer.length}</td><td class="num">${ant(x) || '–'}</td></tr>`).join('')}
+    <p class="ingress">Selskaper i kommunen som Enhetsregisteret fører som kommunalt eide, pluss selskaper som er lagt inn for hånd. Eieren kan være en annen kommune eller fylkeskommunen, og eierandelen står bare der den er dokumentert i en åpen kilde. Styrehistorikken er hentet fra Brønnøysundregistrenes kunngjøringer.</p>
+    ${sel.length ? `<div class="tabell"><table><thead><tr><th>Selskap</th><th>Kommunens eierandel</th><th>Virksomhet</th><th>Status</th><th class="num">Personer over tid</th><th class="num">Indikatorer</th></tr></thead><tbody>
+    ${sel.map((x) => `<tr><td><a href="#/selskap/${esc(x.orgnr)}">${esc(x.navn)}</a></td><td>${eierVisning(x)}</td><td>${esc(x.naering ?? '–')}</td><td>${x.slettedato ? 'Slettet ' + dato(x.slettedato) : 'Aktivt'}</td><td class="num">${x.personer.length}</td><td class="num">${ant(x) || '–'}</td></tr>`).join('')}
     </tbody></table></div>` : tom(st.q ? 'Ingen selskaper passer med søket.' : 'Ingen kommunalt eide selskaper funnet.')}`;
   },
 
@@ -193,7 +205,8 @@ const visninger = {
     const saker = data.saker.filter((s) => (s.orgnr ?? []).includes(orgnr));
     const rader = x.personer.flatMap((p) => p.perioder.map((q) => ({ navn: p.navn, ...q }))).sort((a, b) => String(a.fra).localeCompare(String(b.fra)) || a.navn.localeCompare(b.navn, 'nb'));
     return `<p><a href="#/selskaper">← Alle selskaper</a></p><h1>${esc(x.navn)}</h1>
-    <dl class="fakta"><dt>Org.nr.</dt><dd>${brreg(x.orgnr, x.orgnr)}</dd><dt>Status</dt><dd>${x.slettedato ? 'Slettet ' + dato(x.slettedato) : 'Aktivt'}</dd>${x.eierandel ? `<dt>Kommunens eierandel</dt><dd>${esc(x.eierandel)}${x.kildeUrl ? ' (' + lenke(x.kildeUrl, 'kilde') + ')' : ''}</dd>` : ''}<dt>Historikk</dt><dd>${data.demo ? 'Kunngjøringer' : lenke(`https://w2.brreg.no/kunngjoring/hent_nr.jsp?orgnr=${x.orgnr}`, 'Kunngjøringer i Brønnøysundregistrene')}</dd></dl>
+    <div class="eierboks"><h2>Kommunens eierandel</h2>${eierVisning(x, true)}</div>
+    <dl class="fakta"><dt>Org.nr.</dt><dd>${brreg(x.orgnr, x.orgnr)}</dd><dt>Status</dt><dd>${x.slettedato ? 'Slettet ' + dato(x.slettedato) : 'Aktivt'}</dd><dt>Historikk</dt><dd>${data.demo ? 'Kunngjøringer' : lenke(`https://w2.brreg.no/kunngjoring/hent_nr.jsp?orgnr=${x.orgnr}`, 'Kunngjøringer i Brønnøysundregistrene')}</dd></dl>
     ${saker.length ? `<h2>Dokumenterte saker</h2><ul class="liste">${saker.map(sakKort).join('')}</ul>` : ''}
     <h2>Indikatorer</h2>
     ${ind.length ? `<ul class="liste">${ind.map(indikatorKort).join('')}</ul>` : tom('Ingen indikatorer for dette selskapet.')}
@@ -272,8 +285,8 @@ function lagNett() {
   const kommunale = new Set(iKommune(data.kommunaleSelskaper).map((x) => x.orgnr));
   const leverandor = new Map();
   for (const c of iKommune(data.kontrakter)) for (const v of c.vinnere) if (v.orgnr) leverandor.set(v.orgnr, (leverandor.get(v.orgnr) ?? 0) + 1);
-  const foretak = (orgnr) => node('o:' + orgnr, { type: kommunale.has(orgnr) ? 'kommunalt' : leverandor.has(orgnr) ? 'leverandor' : 'annet', orgnr, navn: selskap(orgnr).navn ?? iKommune(data.kommunaleSelskaper).find((x) => x.orgnr === orgnr)?.navn ?? orgnr });
-  for (const x of iKommune(data.kommunaleSelskaper)) { foretak(x.orgnr); kant('k', 'o:' + x.orgnr, x.eierandel ? `eier ${x.eierandel} %` : 'kommunalt eid'); }
+  const foretak = (orgnr) => node('o:' + orgnr, { type: kommunale.has(orgnr) ? 'kommunalt' : leverandor.has(orgnr) ? 'leverandor' : 'annet', orgnr, navn: selskap(orgnr).navn ?? iKommune(data.kommunaleSelskaper).find((x) => x.orgnr === orgnr)?.navn ?? orgnr, eier: kommunale.has(orgnr) ? eierskap(iKommune(data.kommunaleSelskaper).find((x) => x.orgnr === orgnr)).kort : null });
+  for (const x of iKommune(data.kommunaleSelskaper)) { foretak(x.orgnr); kant('k', 'o:' + x.orgnr, x.eierandel > 0 ? `eier ${andel(x.eierandel)}` : 'kommunalt eid'); }
   for (const p of iKommune(data.folkevalgte)) {
     const id = nokkel(p.navn);
     node(id, { type: 'folkevalgt', navn: p.navn, personId: p.id });
@@ -370,7 +383,7 @@ function nodeLenke(x) {
 const kantTekst = (e) => e.tekster.join(', ') + (e.svak ? ' · kun navnetreff' : '');
 function nodeDetalj(id) {
   const x = nett.id.get(id), naboer = [...nett.nb.get(id)].sort((a, b) => etterNavn(a.y, b.y));
-  return `<h2>${nodeLenke(x)}</h2><p class="meta">${esc([NODETYPE[x.type], x.kommune, `${naboer.length} forbindelse${naboer.length === 1 ? '' : 'r'}`].filter(Boolean).join(' · '))}</p>
+  return `<h2>${nodeLenke(x)}</h2><p class="meta">${esc([NODETYPE[x.type], x.eier, x.kommune, `${naboer.length} forbindelse${naboer.length === 1 ? '' : 'r'}`].filter(Boolean).join(' · '))}</p>
   <ul>${naboer.map(({ e, y }) => `<li>${nodeLenke(y)} <span class="meta">– ${esc(kantTekst(e))}${y.type === 'leverandor' ? ` · ${esc(y.kommune)}` : ''}</span></li>`).join('')}</ul>`;
 }
 const nodeTreff = (x) => !st.q || x.navn.toLowerCase().includes(st.q.toLowerCase());
@@ -402,7 +415,7 @@ function tegnFokus() {
   const B = felt.clientWidth, smal = B < 620, g = smal ? 20 : Math.max(30, Math.min(84, B * 0.075)), fri = smal ? B - 14 - g : B - 2 * g;
   const bA = smal ? B : fri * 0.28, bB = fri * (smal ? 0.52 : 0.38), bC = fri * (smal ? 0.48 : 0.34), xB = smal ? 14 : bA + g, xC = xB + bB + g;
   const stil = (v, b) => `style="left:${v.toFixed(1)}px;width:${b.toFixed(1)}px"`;
-  const inni = (n, under) => `${ikon(n)}<span class="nv">${esc(n.navn)}</span><span class="un">${esc(under)}</span>`;
+  const inni = (n, under) => `${ikon(n)}<span class="nv">${esc(n.navn)}</span><span class="un">${esc(under)}</span>${n.eier ? `<span class="un eierlinje">${esc(n.eier)}</span>` : ''}`;
   const medKontrakt = (n, t) => (n.type === 'leverandor' ? `${t} · ${n.kommune}` : t);
   const knapp = (n, under, v, b) => `<button type="button" class="boks" data-node="${esc(n.id)}" ${stil(v, b)} title="${esc(n.navn)} (${esc(NODETYPE[n.type])})">${inni(n, under)}</button>`;
   felt.innerHTML = `<svg class="buer" aria-hidden="true"></svg>
