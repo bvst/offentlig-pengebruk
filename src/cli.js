@@ -23,6 +23,8 @@ async function hent() {
   let rollefil = null;
   for (const knr of knrListe) {
     const kommune = await finnKommune(knr);
+    const historikk = JSON.parse(await readFile('data/kommunehistorikk.json', 'utf8').catch(() => '{}'))[knr];
+    if (historikk) Object.assign(kommune, { opprettet: historikk.opprettet, forgjengere: historikk.forgjengere });
     logg(`\n== ${kommune.navn} kommune (${knr}, org.nr. ${kommune.orgnr})`);
     const mappe = path.join('data/raa', knr);
     await mkdir(mappe, { recursive: true });

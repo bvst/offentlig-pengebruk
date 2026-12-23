@@ -45,7 +45,7 @@ export function utfall(avgjorelse) {
   return 'annet';
 }
 
-export async function hentSaker(kommune, { logg = () => {} } = {}) {
+async function hentSakerFor(kommune, { logg = () => {} } = {}) {
   const ut = [];
   for (let side = 1; side <= 20; side++) {
     const url = `${BASE}/wp-json/wp/v2/sak?per_page=100&page=${side}&search=${encodeURIComponent(kommune.navn + ' kommune')}&_fields=id,slug,link,title,content`;
@@ -71,5 +71,14 @@ export async function hentSaker(kommune, { logg = () => {} } = {}) {
     if (liste.length < 100) break;
   }
   logg(`KOFA: ${ut.length} avgjorte saker med ${kommune.navn} kommune som innklaget`);
+  return ut;
+}
+
+/** Saker der kommunen, eller en kommune den er slått sammen av, er innklaget. */
+export async function hentSaker(kommune, valg = {}) {
+  const ut = await hentSakerFor(kommune, valg);
+  for (const f of kommune.forgjengere ?? []) {
+    for (const s of await hentSakerFor({ ...kommune, navn: f.navn }, valg)) if (!ut.some((x) => x.url === s.url)) ut.push({ ...s, tidligereKommune: `${f.navn} kommune` });
+  }
   return ut;
 }
