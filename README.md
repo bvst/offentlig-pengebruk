@@ -105,6 +105,7 @@ Kjente hull i kommune nummer 31–40 (desember 2026):
 - Møteprotokollene er ikke med for Ulvik, Kvænangen, Flakstad og Lebesby (ACOS Innsyn). Flakstad og
   Lebesby er heller ikke kontrollert mot en frammøteliste; Kvænangen er kontrollert mot frammøtet
   17.12.2026 i innsynsløsningen, og Ulvik mot protokollen 21.10.2026.
+- Rødøy: 15 møter fra 2025 ga serverfeil hos Elements og er hoppet over, så bare 29 protokoller er lest.
 - Flå er ikke kontrollert mot en frammøteliste, bare mot kommunens side og medlemslisten i Elements.
 - Parti er ført som «Uavhengig» der kommunen gjør det: fire i Vega (valgt for Industri- og
   Næringspartiet), tre i Ulvik (Høyre, fra oktober 2026), to i Valle (ordføreren, valgt for
