@@ -37,6 +37,7 @@ const adresseLik = (a, b) => !!a && !!b && normaliser(a) === normaliser(b);
 const senest = (...d) => d.filter(Boolean).sort().at(-1) ?? null;
 
 export function lagSelskapsindikatorer({ kommunaleSelskaper, selskaper }) {
+  const konsernord = new Set(kommunaleSelskaper.map((x) => normaliser(x.navn).split(' ')[0]));
   const ut = [];
   const kommunale = new Set(kommunaleSelskaper.map((s) => s.orgnr));
   for (const s of kommunaleSelskaper) {
@@ -64,6 +65,9 @@ export function lagSelskapsindikatorer({ kommunaleSelskaper, selskaper }) {
         const dobbel = ['DAGL', 'LEDE', 'MEDL'].includes(r.rollekode) && styrende.some((x) => x.rollekode === 'DAGL');
         if ((!PRIVATE_FORMER.has(e.orgformKode) && !e.slettetSelskap && !erEier) || !(EIERLIGNENDE.has(r.rollekode) || dobbel)) continue;
         const sammeAdresse = adresser.some((a) => adresseLik(a, e.adresse));
+        // Slettede selskaper på samme adresse, eller med samme første navneledd som et kommunalt selskap i kommunen,
+        // er som regel datterselskaper i samme konsern og ikke personens egne foretak.
+        if (e.slettetSelskap && (sammeAdresse || konsernord.has(normaliser(e.navn ?? '').split(' ')[0]))) continue;
         const bransje = LEVERANDORBRANSJER.has(String(e.naeringskode ?? '').slice(0, 2));
         const lederEier = erEier && styrende.some((x) => ['DAGL', 'LEDE'].includes(x.rollekode));
         if (!sammeAdresse && !bransje && !dobbel && !lederEier) continue;
