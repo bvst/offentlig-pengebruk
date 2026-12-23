@@ -180,3 +180,6 @@ button.boks:hover { border-color: var(--blekk); }
 h2.forst { margin-top: 1.2rem; }
 .tall + .merknad { margin-top: 1.25rem; }
 .tall + .graf-tegn { margin-top: 1.25rem; }
+td.meta { color: var(--dempet); font-size: .88rem; }
+details.graf-tabell + details.graf-tabell { margin-top: .6rem; }
+details.graf-tabell[open] summary { margin-bottom: .5rem; }

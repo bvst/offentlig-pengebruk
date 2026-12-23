@@ -92,11 +92,12 @@ const visninger = {
     ${okonomiTegnforklaring(k)}
     <div class="diagrammer">${o.nokkeltall.map((n) => linjediagram(n, o, k.navn)).join('')}</div>
     <p><a href="#/okonomi">Se alle økonomitallene, og hva pengene går til</a></p>` : robekBoks(k)}
-    <h2>Kontrakter, folkevalgte og saker</h2>
+    <h2>Kontrakter, folkevalgte, saker og lovkrav</h2>
     <div class="tall">
       <a href="#/kontrakter"><b>${kontr.length}</b><span>kunngjorte kontraktstildelinger</span></a>
       <a href="#/folkevalgte"><b>${fv.filter((p) => p.roller.length).length} av ${fv.length}</b><span>folkevalgte har roller i selskaper</span></a>
       <a href="#/saker"><b>${brudd.length}</b><span>dokumenterte saker med fastslått brudd</span></a>
+      ${k.lovoppfyllelse?.total != null ? `<a href="#/lovkrav"><b>${andel(k.lovoppfyllelse.total)}</b><span>lovoppfyllelse i ${k.lovoppfyllelse.aar}, etter Menons kartlegging</span></a>` : ''}
     </div>
     ${k.harFolkevalgtliste ? '' : '<div class="merknad" style="margin-top:1.25rem"><p>Det er ikke lagt inn noen liste over folkevalgte for denne kommunen ennå, så roller og indikatorer kan ikke beregnes.</p></div>'}
     <h2>Siste dokumenterte saker</h2>
@@ -217,6 +218,8 @@ const visninger = {
     <p>For hver folkevalgt viser siden hvilke virksomheter vedkommende etter loven er inhabil overfor. Den som er innehaver, daglig leder eller medlem av styret i en virksomhet, er inhabil i saker der virksomheten er part. Det følger direkte av forvaltningsloven § 6 første ledd og krever ingen vurdering. Andre roller og aksjeeierskap må vurderes konkret etter § 6 annet ledd. Siden gjengir opplysninger fra offentlige registre og sier ikke at noen har deltatt i en sak de var inhabile i.</p>
     <h2>Kommuneøkonomi</h2>
     <p>Regnskapstallene er hentet fra Statistisk sentralbyrås KOSTRA-tabeller og gjelder kommunekonsernet. Det er kommunens egne innrapporterte tall. Kommunen sammenlignes med landet uten Oslo og med sin KOSTRA-gruppe. Kommunenumre som er endret i fylkesreformene, følges bakover i tid. For kommuner som er slått sammen eller delt, vises bare tall fra og med endringen. Tallene sier ikke noe om enkeltutbetalinger eller hvem som har fått pengene. ROBEK-status er skrevet av for hånd fra departementets liste og gjelder datoen som står oppgitt.</p>
+    <h2>Lovpålagte oppgaver</h2>
+    <p>Tallene er hentet fra Menon Economics' kartlegging «Ståa i norske kommuner», laget for Generalistkommuneutvalget. Menon har satt en terskel for hver indikator og regnet ut en indeks per område og samlet. Indeksen dekker bare lovkrav som kan måles med tilgjengelig statistikk, gjelder 2020, og oppdateres ikke.</p>
     <h2>Møteprotokollene</h2>
     <p>Protokollene fra kommunestyret, formannskapet og utvalgene hentes fra kommunens innsynsløsning og leses maskinelt. Siden henter ut setninger om habilitet, og saker der en virksomhet er nevnt ved navn og en folkevalgt har en rolle i virksomheten. Det siste er et tekstsøk: virksomheten kan være nevnt uten å være part, forkortelser fanges ikke, og saker der virksomheten ikke er nevnt ved navn, oppdages ikke. Frammøte leses fra listen først i protokollen og fanger ikke opp at noen kom senere eller gikk tidligere.</p>
     <h2>Dette fanger siden ikke opp</h2>
@@ -589,6 +592,33 @@ document.addEventListener('pointermove', (h) => {
 });
 document.addEventListener('pointerleave', () => { tipsEl.hidden = true; });
 
+// ---------- Lovkrav: Menons kartlegging av lovpålagte oppgaver ----------
+const andel = (v) => (v == null ? '–' : `${tall(v * 100)} %`);
+visninger.lovkrav = () => {
+  const k = data.kommuner.find((x) => x.knr === st.knr), l = k.lovoppfyllelse;
+  if (!l) return `<h1>Lovpålagte oppgaver</h1>${tom('Kartleggingen av lovpålagte oppgaver er ikke lagt inn for denne kommunen.')}`;
+  const vurdering = (v) => (v == null ? '<span class="meta">Mangler data</span>' : v >= 0.9995 ? 'Oppfylt' : v <= 0.0005 ? '<span class="brikke">Ikke oppfylt</span>' : `Delvis, ${andel(v)}`);
+  return `<h1>Lovpålagte oppgaver</h1>
+  <p class="ingress">Hvor godt ${esc(k.navn)} kommune oppfylte et utvalg lovkrav i ${l.aar}, slik Menon Economics målte det for Generalistkommuneutvalget. Kartleggingen bygger på indikatorer fra offentlig statistikk på ${l.sektorer.length} områder.</p>
+  <div class="merknad"><p><strong>Indeksen er ikke en dom over kommunen.</strong> Den viser hvordan kommunen kom ut på de lovkravene som lar seg måle med statistikk, ikke alle lovkrav. Tallene er fra ${l.aar} og kan være endret siden.</p></div>
+  <div class="tall">
+    <div><b>${andel(l.total)}</b><span>samlet lovoppfyllelse i ${l.aar}${l.total == null ? '<br>for lite data til en samlet indeks' : ''}</span></div>
+    <div><b>${l.rang ? `${l.rang} av ${l.antall}` : '–'}</b><span>plassering blant kommunene med nok data til en samlet indeks<br>medianen er ${andel(l.median)}</span></div>
+    <div><b>${andel(l.forventet)}</b><span>forventet ut fra kommunens kjennetegn<br>folketall, sentralitet, inntekter med mer</span></div>
+  </div>
+  <h2>Etter område</h2>
+  <div class="graf-tegn"><span><i class="tegn-stolpe"></i>${esc(k.navn)}</span><span><i class="m-landet tegn-m"></i>Medianen blant kommunene</span></div>
+  <div class="stolper" role="img" aria-label="Lovoppfyllelse etter område. Tallene står i tabellene under.">${l.sektorer.map((s) => `<div class="rad" data-tips="${tips([s.navn, `${k.navn}: ${andel(s.indeks)}`, `Medianen blant kommunene: ${andel(s.median)}`, s.dekning != null && s.dekning < 0.9995 ? `Kommunen har data for ${andel(s.dekning)} av indikatorene` : ''])}">
+      <span class="nv">${esc(s.navn)}</span>
+      <span class="spor"><i class="null" style="left:0"></i>${s.indeks == null ? '' : `<i class="stolpe" style="left:0;width:${(s.indeks * 100).toFixed(1)}%"></i>`}${s.median == null ? '' : `<i class="m-landet" style="left:${(s.median * 100).toFixed(1)}%"></i>`}</span>
+      <span class="vd">${andel(s.indeks)}</span></div>`).join('')}</div>
+  <h2>Indikatorene</h2>
+  ${l.sektorer.map((s) => `<details class="graf-tabell"${s.indeks != null && s.indeks < 0.9995 ? ' open' : ''}><summary>${esc(s.navn)} (${andel(s.indeks)})</summary><div class="tabell"><table><thead><tr><th>Indikator</th><th>Menons vurdering</th><th>Datakilde</th></tr></thead><tbody>
+  ${s.indikatorer.map((i) => `<tr><td>${esc(i.navn)}</td><td style="white-space:nowrap">${vurdering(i.verdi)}</td><td class="meta">${esc(i.kilde ?? '–')}</td></tr>`).join('')}
+  </tbody></table></div></details>`).join('')}
+  <p class="liten">«Oppfylt» betyr at kommunen nådde terskelen Menon satte for indikatoren, også når indikatoren er formulert som et brudd. Kilde: ${lenke(l.kilde.url, l.kilde.tittel)}, laget for ${lenke(l.kilde.nou, 'Generalistkommuneutvalget (NOU 2023: 9)')}. Kartleggingen bruker kommuneinndelingen fra 2020.</p>`;
+};
+
 function tegn() {
   const [, navn = 'oversikt', arg] = location.hash.split('/');
   const vis = visninger[navn] ?? visninger.oversikt;
@@ -596,7 +626,7 @@ function tegn() {
   tegnFokus(); settZoom();
   const ant = { indikatorer: iKommune(data.indikatorer).length, folkevalgte: iKommune(data.folkevalgte).length, selskaper: iKommune(data.kommunaleSelskaper).length, kontrakter: iKommune(data.kontrakter).length, saker: iKommune(data.saker).length };
   const aktiv = navn === 'folkevalgt' ? 'folkevalgte' : navn === 'selskap' ? 'selskaper' : visninger[navn] ? navn : 'oversikt';
-  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['moter', 'Møter'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['okonomi', 'Økonomi'], ['metode', 'Metode']]
+  $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['moter', 'Møter'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['okonomi', 'Økonomi'], ['lovkrav', 'Lovkrav'], ['metode', 'Metode']]
     .map(([id, t]) => `<a href="#/${id}"${id === aktiv ? ' aria-current="page"' : ''}>${t}${id in ant ? `<span class="ant">${ant[id]}</span>` : ''}</a>`).join('');
 }
 

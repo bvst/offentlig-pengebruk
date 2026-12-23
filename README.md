@@ -11,6 +11,7 @@ Innsynsløsning som viser mulige interessekonflikter og dokumenterte regelbrudd 
    revisjonsrapporter registreres manuelt, alltid med kilde.
 4. **Kommuneøkonomi:** regnskapstall fra SSB (KOSTRA) per kommune: netto driftsresultat, disposisjonsfond,
    lånegjeld, investeringer og utgifter per tjenesteområde, sammenlignet med landet og KOSTRA-gruppen.
+5. **Lovpålagte oppgaver:** Menons kartlegging av hvor godt kommunene oppfylte et utvalg lovkrav i 2020.
 
 Pilotkommuner: Sigdal (3332), Lillestrøm (3205) og Rælingen (3224).
 
