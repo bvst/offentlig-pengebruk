@@ -17,7 +17,7 @@ const aar = (d) => (d ? d.slice(0, 4) : 'i dag');
 const UTFALL = { gebyr: 'Overtredelsesgebyr', brudd: 'Brudd fastslått', ikke_brudd: 'Ikke brudd', avvist: 'Avvist / trukket', annet: 'Annet utfall' };
 const TYPE = { ANNOUNCEMENT_OF_CONCLUSION_OF_CONTRACT: 'Kontrakt inngått', ANNOUNCEMENT_OF_INTENT: 'Intensjonskunngjøring' };
 
-let data, st = { knr: null, q: '', kat: 'alle' };
+let data, st = { knr: null, q: '', kat: 'alle', node: null, modus: 'fokus', zoom: 1 };
 
 const iKommune = (liste) => liste.filter((x) => x.knr === st.knr);
 const treff = (...felt) => !st.q || felt.join(' ').toLowerCase().includes(st.q.toLowerCase());
@@ -262,34 +262,60 @@ function lagNett() {
       if (!behold) { noder.delete(n.id); for (const [key, e] of kanter) if (e.a === n.id || e.b === n.id) kanter.delete(key); endret = true; }
     }
   }
-  return { noder: [...noder.values()], kanter: [...kanter.values()] };
+  // Kommunen selv tegnes ikke: alle folkevalgte, kommunale selskaper og leverandører er knyttet til den,
+  // så den gir bare streker. Tilknytningen vises i stedet som farge og tekst på hver node.
+  const alle = [...noder.values()], alleKanter = [...kanter.values()], id = new Map(alle.map((x) => [x.id, x])), nb = new Map();
+  for (const x of alle) x.kommune = kanter.get(`k|${x.id}`)?.tekster.join(', ') ?? '';
+  const mellom = alleKanter.filter((e) => e.a !== 'k');
+  for (const e of mellom) for (const [fra, til] of [[e.a, e.b], [e.b, e.a]]) { if (!nb.has(fra)) nb.set(fra, []); nb.get(fra).push({ e, y: id.get(til) }); }
+  const synlige = alle.filter((x) => nb.has(x.id));
+  return { noder: alle, kanter: alleKanter, id, nb, synlige, mellom, grad: (i) => nb.get(i)?.length ?? 0 };
 }
 const ROLLENAVN = { DAGL: 'Daglig leder', LEDE: 'Styreleder', NEST: 'Nestleder', MEDL: 'Styremedlem', INNH: 'Innehaver' };
 const NODETYPE = { kommune: 'Kommunen', folkevalgt: 'Folkevalgt', person: 'Person i kommunalt eid selskap', kommunalt: 'Kommunalt eid selskap', leverandor: 'Leverandør til kommunen', annet: 'Annen virksomhet' };
-function plasser(nett) {
-  const { noder, kanter } = nett, n = noder.length, B = n > 90 ? 1500 : 1000, H = n > 90 ? 1150 : 720, ix = new Map(noder.map((x, i) => [x.id, i]));
-  noder.forEach((x, i) => { const v = (i / n) * 2 * Math.PI, r = x.type === 'kommune' ? 0 : 200 + (i % 7) * 25; x.x = Math.cos(v) * r; x.y = Math.sin(v) * r; });
-  const ideal = 90;
+const NODEGRUPPE = { folkevalgt: 'Folkevalgte', kommunalt: 'Kommunalt eide selskaper', leverandor: 'Leverandører', person: 'Personer i kommunale selskaper', annet: 'Andre virksomheter' };
+const TYPER = Object.keys(NODEGRUPPE);
+const form = (x, r = 7) => (x.type === 'folkevalgt' || x.type === 'person' ? `<circle class="tegn" r="${r}"/>` : `<rect class="tegn" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="2"/>`);
+const ikon = (x) => `<svg class="ikon n-${x.type}" width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true">${form(x)}</svg>`;
+const etterNavn = (a, b) => a.navn.localeCompare(b.navn, 'nb');
+// Kraftbasert plassering av én sammenhengende gruppe. Gir bredde og høyde, med øvre venstre hjørne i origo.
+function plasserGruppe(noder, kanter) {
+  const n = noder.length, ix = new Map(noder.map((x, i) => [x.id, i])), ideal = 60, r0 = 20 * Math.sqrt(n);
+  noder.forEach((x, i) => { const v = (i / n) * 2 * Math.PI, r = r0 * (0.6 + (i % 7) * 0.08); x.x = Math.cos(v) * r; x.y = Math.sin(v) * r; });
   for (let it = 0; it < 500; it++) {
     const t = 40 * (1 - it / 500) + 1, dx = new Float64Array(n), dy = new Float64Array(n);
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      let ax = noder[i].x - noder[j].x, ay = noder[i].y - noder[j].y; const d2 = ax * ax + ay * ay || 0.01, d = Math.sqrt(d2), f = (ideal * ideal) / d2;
+      let ax = noder[i].x - noder[j].x, ay = noder[i].y - noder[j].y; const d2 = ax * ax + ay * ay || 0.01, f = (ideal * ideal) / d2;
       ax *= f; ay *= f; dx[i] += ax; dy[i] += ay; dx[j] -= ax; dy[j] -= ay;
     }
     for (const e of kanter) {
-      const i = ix.get(e.a), j = ix.get(e.b); const ax = noder[i].x - noder[j].x, ay = noder[i].y - noder[j].y, d = Math.sqrt(ax * ax + ay * ay) || 0.01, f = d / ideal * (e.a === 'k' || e.b === 'k' ? 0.35 : 1);
-      dx[i] -= (ax / d) * f * d * 0.5; dy[i] -= (ay / d) * f * d * 0.5; dx[j] += (ax / d) * f * d * 0.5; dy[j] += (ay / d) * f * d * 0.5;
+      const i = ix.get(e.a), j = ix.get(e.b); const ax = noder[i].x - noder[j].x, ay = noder[i].y - noder[j].y, d = Math.sqrt(ax * ax + ay * ay) || 0.01, f = (d / ideal) * 0.5;
+      dx[i] -= ax * f; dy[i] -= ay * f; dx[j] += ax * f; dy[j] += ay * f;
     }
     for (let i = 0; i < n; i++) {
-      dx[i] -= noder[i].x * 0.006; dy[i] -= noder[i].y * 0.009;
+      dx[i] -= noder[i].x * 0.012; dy[i] -= noder[i].y * 0.016;
       const d = Math.sqrt(dx[i] * dx[i] + dy[i] * dy[i]) || 0.01, s = Math.min(d, t) / d;
       noder[i].x += dx[i] * s; noder[i].y += dy[i] * s;
     }
   }
-  const xs = noder.map((x) => x.x), ys = noder.map((x) => x.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const m = 60, sk = Math.min((B - 2 * m) / (x1 - x0 || 1), (H - 2 * m) / (y1 - y0 || 1));
-  for (const x of noder) { x.x = m + (x.x - x0) * sk + (B - 2 * m - (x1 - x0) * sk) / 2; x.y = m + (x.y - y0) * sk + (H - 2 * m - (y1 - y0) * sk) / 2; }
-  return { B, H };
+  const x0 = Math.min(...noder.map((x) => x.x)), y0 = Math.min(...noder.map((x) => x.y));
+  for (const x of noder) { x.x -= x0; x.y -= y0; }
+  return { noder, b: Math.max(...noder.map((x) => x.x)), h: Math.max(...noder.map((x) => x.y)) };
+}
+// Hver sammenhengende gruppe plasseres for seg: den største øverst, de mindre på rekke under.
+function plasser(noder, kanter) {
+  const rot = new Map(noder.map((x) => [x.id, x.id])), finn = (i) => (rot.get(i) === i ? i : (rot.set(i, finn(rot.get(i))), rot.get(i)));
+  for (const e of kanter) rot.set(finn(e.a), finn(e.b));
+  const grupper = new Map(); for (const x of noder) { const r = finn(x.id); if (!grupper.has(r)) grupper.set(r, []); grupper.get(r).push(x); }
+  const lagt = [...grupper.entries()].map(([r, l]) => plasserGruppe(l, kanter.filter((e) => finn(e.a) === r))).sort((a, b) => b.noder.length - a.noder.length);
+  const m = 60, B = Math.max(700, lagt[0].b) + 2 * m; let x = m, y = m, radH = 0;
+  for (const g of lagt) {
+    if (x > m && x + g.b > B - m) { x = m; y += radH + m; radH = 0; }
+    for (const n of g.noder) { n.x += x; n.y += y; }
+    x += g.b + m; radH = Math.max(radH, g.h);
+    if (g === lagt[0]) { x = m; y += radH + m; radH = 0; }
+  }
+  return { B, H: y + radH + (radH ? m : 0) };
 }
 let nett = null;
 function nodeLenke(x) {
@@ -297,50 +323,124 @@ function nodeLenke(x) {
   if (x.type === 'kommunalt') return `<a href="#/selskap/${x.orgnr}">${esc(x.navn)}</a>`;
   return x.orgnr ? brreg(x.orgnr, x.navn) : esc(x.navn);
 }
+const kantTekst = (e) => e.tekster.join(', ') + (e.svak ? ' · kun navnetreff' : '');
 function nodeDetalj(id) {
-  const x = nett.noder.find((n) => n.id === id);
-  const naboer = nett.kanter.filter((e) => e.a === id || e.b === id).map((e) => ({ e, y: nett.noder.find((n) => n.id === (e.a === id ? e.b : e.a)) })).sort((a, b) => a.y.navn.localeCompare(b.y.navn, 'nb'));
-  return `<h2>${nodeLenke(x)}</h2><p class="meta">${esc(NODETYPE[x.type])} · ${naboer.length} forbindelse${naboer.length === 1 ? '' : 'r'}</p>
-  <ul>${naboer.map(({ e, y }) => `<li>${nodeLenke(y)} <span class="meta">– ${esc(e.tekster.join(', '))}${e.svak ? ' · kun navnetreff' : ''}</span></li>`).join('')}</ul>`;
+  const x = nett.id.get(id), naboer = [...nett.nb.get(id)].sort((a, b) => etterNavn(a.y, b.y));
+  return `<h2>${nodeLenke(x)}</h2><p class="meta">${esc([NODETYPE[x.type], x.kommune, `${naboer.length} forbindelse${naboer.length === 1 ? '' : 'r'}`].filter(Boolean).join(' · '))}</p>
+  <ul>${naboer.map(({ e, y }) => `<li>${nodeLenke(y)} <span class="meta">– ${esc(kantTekst(e))}${y.type === 'leverandor' ? ` · ${esc(y.kommune)}` : ''}</span></li>`).join('')}</ul>`;
+}
+const nodeTreff = (x) => !st.q || x.navn.toLowerCase().includes(st.q.toLowerCase());
+function nodeListe() {
+  const grupper = TYPER.map((t) => [t, nett.synlige.filter((x) => x.type === t && nodeTreff(x)).sort((a, b) => nett.grad(b.id) - nett.grad(a.id) || etterNavn(a, b))]).filter(([, l]) => l.length);
+  if (!grupper.length) return '<p class="meta">Ingen treff på søket.</p>';
+  return grupper.map(([t, l]) => `<h2>${NODEGRUPPE[t]} <span>${l.length}</span></h2><ul>${l.map((x) => `<li><button type="button" class="velg" data-node="${esc(x.id)}"${x.id === st.node ? ' aria-current="true"' : ''}>${ikon(x)}<span class="nv">${esc(x.navn)}</span><span class="ant" title="Antall forbindelser">${nett.grad(x.id)}</span></button></li>`).join('')}</ul>`).join('');
+}
+// Én om gangen: den valgte til venstre, det den er knyttet til i midten, og hvem andre som er knyttet dit, til høyre.
+const MAKS_ENE = 6;
+function tegnFokus() {
+  const felt = $('#fokus'); if (!felt || !nett) return;
+  const x = nett.id.get(st.node);
+  const midt = [...nett.nb.get(x.id)].sort((a, b) => TYPER.indexOf(a.y.type) - TYPER.indexOf(b.y.type) || etterNavn(a.y, b.y));
+  const ytre = new Map();
+  midt.forEach(({ y }, i) => { for (const { e, y: z } of nett.nb.get(y.id)) if (z.id !== x.id) { if (!ytre.has(z.id)) ytre.set(z.id, { y: z, fra: [] }); ytre.get(z.id).fra.push({ i, e }); } });
+  // De som bare er knyttet til én i midten, begrenses, så store styrer ikke fyller hele bildet.
+  const hoyre = [...ytre.values()].filter((c) => c.fra.length > 1);
+  midt.forEach(({ y }, i) => {
+    const ene = [...ytre.values()].filter((c) => c.fra.length === 1 && c.fra[0].i === i).sort((a, b) => (b.y.type === 'folkevalgt') - (a.y.type === 'folkevalgt') || nett.grad(b.y.id) - nett.grad(a.y.id) || etterNavn(a.y, b.y));
+    const vis = ene.length > MAKS_ENE + 1 ? MAKS_ENE : ene.length;
+    hoyre.push(...ene.slice(0, vis));
+    if (ene.length > vis) hoyre.push({ mer: ene.length - vis, y, fra: [{ i, e: {} }] });
+  });
+  const snitt = (l) => l.reduce((s, v) => s + v, 0) / l.length;
+  for (const c of hoyre) c.tyngde = snitt(c.fra.map((f) => f.i)) + (c.mer ? 0.49 : 0);
+  hoyre.sort((a, b) => a.tyngde - b.tyngde || etterNavn(a.y, b.y));
+  // På smale skjermer står den valgte øverst, med de to andre kolonnene under.
+  const B = felt.clientWidth, smal = B < 620, g = smal ? 20 : Math.max(30, Math.min(84, B * 0.075)), fri = smal ? B - 14 - g : B - 2 * g;
+  const bA = smal ? B : fri * 0.28, bB = fri * (smal ? 0.52 : 0.38), bC = fri * (smal ? 0.48 : 0.34), xB = smal ? 14 : bA + g, xC = xB + bB + g;
+  const stil = (v, b) => `style="left:${v.toFixed(1)}px;width:${b.toFixed(1)}px"`;
+  const inni = (n, under) => `${ikon(n)}<span class="nv">${esc(n.navn)}</span><span class="un">${esc(under)}</span>`;
+  const medKontrakt = (n, t) => (n.type === 'leverandor' ? `${t} · ${n.kommune}` : t);
+  const knapp = (n, under, v, b) => `<button type="button" class="boks" data-node="${esc(n.id)}" ${stil(v, b)} title="${esc(n.navn)} (${esc(NODETYPE[n.type])})">${inni(n, under)}</button>`;
+  felt.innerHTML = `<svg class="buer" aria-hidden="true"></svg>
+    <div class="boks valgt" tabindex="-1" data-node="${esc(x.id)}" ${stil(0, bA)}>${inni(x, [NODETYPE[x.type], x.kommune].filter(Boolean).join(' · '))}</div>
+    ${midt.map(({ e, y }) => knapp(y, medKontrakt(y, kantTekst(e)), xB, bB)).join('')}
+    ${hoyre.map((c) => (c.mer ? `<button type="button" class="boks mer" data-node="${esc(c.y.id)}" ${stil(xC, bC)} title="Vis alle forbindelsene til ${esc(c.y.navn)}">+ ${c.mer} til</button>` : knapp(c.y, medKontrakt(c.y, [...new Set(c.fra.flatMap((f) => f.e.tekster))].join(', ') + (c.fra.every((f) => f.e.svak) ? ' · kun navnetreff' : '')), xC, bC))).join('')}`;
+  // Høydene avhenger av tekstbrytingen, så de måles før boksene plasseres.
+  const el = [...felt.querySelectorAll('.boks')], elA = el[0], elB = el.slice(1, 1 + midt.length), elC = el.slice(1 + midt.length), luft = 8;
+  const y0 = smal ? elA.offsetHeight + 14 : 0;
+  let y = y0; const mC = elC.map((k) => { const m = y + k.offsetHeight / 2; k.style.top = `${y}px`; y += k.offsetHeight + luft; return m; });
+  const hB = elB.reduce((s, k) => s + k.offsetHeight + luft, 0);
+  let bunn = smal ? y0 : Math.max(0, (y - hB) / 2); const toppB = bunn, mB = elB.map((k) => { const m = bunn + k.offsetHeight / 2; k.style.top = `${bunn}px`; bunn += k.offsetHeight + luft; return m; });
+  const mA = smal ? elA.offsetHeight / 2 : Math.max(elA.offsetHeight / 2, Math.min(snitt(mB), toppB + 110)); elA.style.top = `${mA - elA.offsetHeight / 2}px`;
+  const H = Math.max(y, bunn, mA + elA.offsetHeight / 2 + luft) - luft;
+  felt.style.height = `${H}px`;
+  const bue = (x1, y1, x2, y2, e, a, b) => { const m = (x1 + x2) / 2; return `<path class="kant${e.svak ? ' svak' : ''}" data-a="${esc(a)}" data-b="${esc(b)}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}C${m.toFixed(1)} ${y1.toFixed(1)} ${m.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`; };
+  const svg = felt.querySelector('.buer'); svg.setAttribute('width', B); svg.setAttribute('height', H); svg.style.width = `${B}px`;
+  svg.innerHTML = midt.map(({ e, y: n }, i) => (smal ? `<path class="kant${e.svak ? ' svak' : ''}" data-a="${esc(x.id)}" data-b="${esc(n.id)}" d="M5 ${y0 - 14}V${(mB[i] - 6).toFixed(1)}q0 6 6 6H${xB}"/>` : bue(bA, mA, xB, mB[i], e, x.id, n.id))).join('') + hoyre.map((c, j) => c.fra.map((f) => bue(xB + bB, mB[f.i], xC, mC[j], f.e, midt[f.i].y.id, c.mer ? '' : c.y.id)).join('')).join('');
+  $('#graf-detalj').innerHTML = nodeDetalj(x.id);
+}
+function tegnAlle() {
+  const noder = nett.synlige, { B, H } = plasser(noder, nett.mellom);
+  const merk = (x) => x.type === 'kommunalt' || (st.q && nodeTreff(x));
+  const kort = (t) => (t.length > 26 ? t.slice(0, 24) + '…' : t);
+  return `<div class="zoom"><button type="button" data-zoom="-1" aria-label="Zoom ut">−</button><button type="button" data-zoom="1" aria-label="Zoom inn">+</button><span class="meta">Velg en node for å se den alene.</span></div>
+  <div class="graf"><svg id="graf" viewBox="0 0 ${B} ${H}" role="img" aria-label="Nettverk av forbindelser. Samme innhold finnes i tabellen under.">
+    <g>${nett.mellom.map((e) => { const a = nett.id.get(e.a), b = nett.id.get(e.b); return `<line class="kant${e.svak ? ' svak' : ''}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`; }).join('')}</g>
+    <g>${noder.map((x) => `<g class="node n-${x.type}${nodeTreff(x) ? '' : ' dempet'}" data-node="${esc(x.id)}" style="transform:translate(${x.x.toFixed(1)}px,${x.y.toFixed(1)}px) scale(var(--ns,1))" tabindex="0" role="button" aria-label="${esc(x.navn)}, ${esc(NODETYPE[x.type])}"><title>${esc(x.navn)} (${esc(NODETYPE[x.type])})</title><circle class="treffflate" r="14"/>${form(x)}<text class="${merk(x) ? 'fast' : ''}" y="-11" text-anchor="middle">${esc(kort(x.navn))}</text></g>`).join('')}</g>
+  </svg></div>`;
+}
+function settZoom(steg = 0) {
+  const svg = $('#graf'); if (!svg) return;
+  const boks = svg.parentElement, fx = (boks.scrollLeft + boks.clientWidth / 2) / boks.scrollWidth, fy = (boks.scrollTop + boks.clientHeight / 2) / boks.scrollHeight;
+  st.zoom = Math.max(1, Math.min(5, st.zoom * 1.5 ** steg));
+  svg.style.width = `${st.zoom * 100}%`;
+  // Tegnene holdes omtrent like store på skjermen uansett hvor stort nettet er, og navnene vises når det er plass.
+  const skala = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width; svg.style.setProperty('--ns', Math.min(skala, 3).toFixed(2)); svg.classList.toggle('naer', skala < 2);
+  if (steg) { boks.scrollLeft = fx * boks.scrollWidth - boks.clientWidth / 2; boks.scrollTop = fy * boks.scrollHeight - boks.clientHeight / 2; }
 }
 visninger.forbindelser = () => {
   nett = lagNett();
-  const { B, H } = plasser(nett);
-  const pos = new Map(nett.noder.map((x) => [x.id, x]));
-  const grad = new Map(); for (const e of nett.kanter) { grad.set(e.a, (grad.get(e.a) ?? 0) + 1); grad.set(e.b, (grad.get(e.b) ?? 0) + 1); }
-  const sok = st.q ? st.q.toLowerCase() : null;
-  const merk = (x) => nett.noder.length <= 30 || x.type === 'kommune' || (x.type === 'kommunalt' && nett.noder.length <= 90) || (sok && x.navn.toLowerCase().includes(sok));
-  const kort = (t) => (t.length > 26 ? t.slice(0, 24) + '…' : t);
-  const form = (x) => { const r = x.type === 'kommune' ? 13 : 7; return x.type === 'folkevalgt' || x.type === 'person' || x.type === 'kommune' ? `<circle r="${r}"/>` : `<rect x="-7" y="-7" width="14" height="14" rx="2"/>`; };
-  const typer = ['folkevalgt', 'person', 'kommunalt', 'leverandor', 'annet'].filter((t) => nett.noder.some((x) => x.type === t));
+  if (!nett.synlige.length) return `<h1>Forbindelser</h1>${tom('Ingen forbindelser binder flere personer eller virksomheter sammen i denne kommunen.')}`;
+  if (!nett.nb.has(st.node)) st.node = [...nett.synlige].sort((a, b) => (b.type === 'folkevalgt') - (a.type === 'folkevalgt') || nett.grad(b.id) - nett.grad(a.id) || etterNavn(a, b))[0].id;
+  const fokus = st.modus !== 'alle';
   return `<h1>Forbindelser</h1>
-  <p class="ingress">Kommunen, personene og virksomhetene som er knyttet sammen gjennom verv, roller, eierskap og kontrakter. Bare det som binder minst to andre sammen, er tegnet inn. Velg en node for å se navn og forbindelser, eller bruk søkefeltet for å finne en person eller virksomhet.</p>
-  <div class="graf-tegn">${typer.map((t) => `<span><svg width="16" height="16" viewBox="-9 -9 18 18" class="n-${t}" aria-hidden="true">${form({ type: t })}</svg>${esc(NODETYPE[t])}</span>`).join('')}<span><svg width="26" height="16" aria-hidden="true"><line x1="1" y1="8" x2="25" y2="8" class="kant svak"/></svg>Kun navnetreff</span></div>
-  <div class="graf"><svg id="graf" viewBox="0 0 ${B} ${H}" role="img" aria-label="Nettverk av forbindelser. Samme innhold finnes i tabellen under.">
-    <g>${nett.kanter.map((e) => { const a = pos.get(e.a), b = pos.get(e.b); return `<line class="kant${e.svak ? ' svak' : ''}${e.a === 'k' ? ' fra-k' : ''}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`; }).join('')}</g>
-    <g>${nett.noder.map((x) => `<g class="node n-${x.type}${sok && !x.navn.toLowerCase().includes(sok) ? ' dempet' : ''}" data-id="${esc(x.id)}" transform="translate(${x.x.toFixed(1)},${x.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(x.navn)}, ${esc(NODETYPE[x.type])}"><title>${esc(x.navn)} (${esc(NODETYPE[x.type])})</title><circle class="treffflate" r="14"/>${form(x)}<text class="${merk(x) ? 'fast' : ''}" y="${x.type === 'kommune' ? -18 : -11}" text-anchor="middle">${esc(kort(x.navn))}</text></g>`).join('')}</g>
-  </svg></div>
-  <div id="graf-detalj" class="kort" aria-live="polite"><p class="meta">Ingen node er valgt.</p></div>
-  <details class="graf-tabell"><summary>Vis forbindelsene som tabell (${nett.kanter.length})</summary><div class="tabell"><table><thead><tr><th>Fra</th><th>Til</th><th>Forbindelse</th></tr></thead><tbody>
-  ${nett.kanter.map((e) => `<tr><td>${nodeLenke(pos.get(e.a))}</td><td>${nodeLenke(pos.get(e.b))}</td><td>${esc(e.tekster.join(', '))}${e.svak ? ' <span class="brikke">Kun navnetreff</span>' : ''}</td></tr>`).join('')}
+  <p class="ingress">Personer og virksomheter som er knyttet sammen gjennom verv, roller og eierskap. Bare det som binder minst to andre sammen, er tatt med. Velg et navn for å se hva det er knyttet til, og hvem andre som er knyttet til det samme.</p>
+  <div class="filter" role="group" aria-label="Visning"><button type="button" data-modus="fokus" aria-pressed="${fokus}">Én om gangen</button><button type="button" data-modus="alle" aria-pressed="${!fokus}">Hele nettet (${nett.synlige.length})</button></div>
+  <div class="graf-tegn">${TYPER.filter((t) => nett.synlige.some((x) => x.type === t)).map((t) => `<span>${ikon({ type: t })}${esc(NODETYPE[t])}</span>`).join('')}<span><svg width="26" height="16" aria-hidden="true"><line x1="1" y1="8" x2="25" y2="8" class="kant svak"/></svg>Kun navnetreff</span></div>
+  ${fokus ? `<div class="forb"><div class="forb-liste" id="forb-liste" aria-label="Personer og virksomheter">${nodeListe()}</div>
+    <div class="forb-felt"><div id="fokus" class="fokus"></div><div id="graf-detalj" class="kort" aria-live="polite"></div></div></div>` : tegnAlle()}
+  <details class="graf-tabell"><summary>Vis alle forbindelsene som tabell (${nett.kanter.length})</summary><div class="tabell"><table><thead><tr><th>Fra</th><th>Til</th><th>Forbindelse</th></tr></thead><tbody>
+  ${nett.kanter.map((e) => `<tr><td>${nodeLenke(nett.id.get(e.a))}</td><td>${nodeLenke(nett.id.get(e.b))}</td><td>${esc(e.tekster.join(', '))}${e.svak ? ' <span class="brikke">Kun navnetreff</span>' : ''}</td></tr>`).join('')}
   </tbody></table></div></details>
   <p class="liten">En forbindelse er en registrert opplysning, ikke en påstand om noe ulovlig. Personer i kommunalt eide selskaper er koblet på navn, og kan i enkelte tilfeller være forvekslet med andre med samme navn.</p>`;
 };
-function velgNode(id) {
-  const svg = $('#graf'); if (!svg || !nett) return;
-  const naboer = new Set([id]);
-  for (const l of svg.querySelectorAll('.kant')) { const paa = l.dataset.a === id || l.dataset.b === id; l.classList.toggle('aktiv', paa); if (paa) { naboer.add(l.dataset.a); naboer.add(l.dataset.b); } }
-  for (const g of svg.querySelectorAll('.node')) { g.classList.toggle('valgt', g.dataset.id === id); g.classList.toggle('utenfor', !naboer.has(g.dataset.id)); }
-  svg.classList.add('har-valg');
-  $('#graf-detalj').innerHTML = nodeDetalj(id);
+function velgNode(id, fraFelt) {
+  if (!nett?.nb.has(id)) return;
+  st.node = id;
+  if (st.modus === 'alle') { st.modus = 'fokus'; tegn(); $('#fokus')?.scrollIntoView({ block: 'nearest' }); return; }
+  tegnFokus();
+  for (const k of document.querySelectorAll('#forb-liste .velg')) { if (k.dataset.node === id) k.setAttribute('aria-current', 'true'); else k.removeAttribute('aria-current'); }
+  if (fraFelt) $('#fokus .valgt').focus({ preventScroll: true }); else $('.forb-felt').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
-document.addEventListener('click', (h) => { const g = h.target.closest?.('#graf .node'); if (g) velgNode(g.dataset.id); });
-document.addEventListener('keydown', (h) => { const g = h.target.closest?.('#graf .node'); if (g && (h.key === 'Enter' || h.key === ' ')) { h.preventDefault(); velgNode(g.dataset.id); } });
+document.addEventListener('click', (h) => {
+  const m = h.target.closest?.('[data-modus]'); if (m) { st.modus = m.dataset.modus; tegn(); return; }
+  const z = h.target.closest?.('[data-zoom]'); if (z) { settZoom(+z.dataset.zoom); return; }
+  const g = h.target.closest?.('button[data-node], #graf .node'); if (g) velgNode(g.dataset.node, !!g.closest('#fokus'));
+});
+document.addEventListener('keydown', (h) => { const g = h.target.closest?.('#graf .node'); if (g && (h.key === 'Enter' || h.key === ' ')) { h.preventDefault(); velgNode(g.dataset.node); } });
+// Fremhev strekene til boksen pekeren eller tastaturfokus står på.
+const fremhev = (h) => {
+  const felt = $('#fokus'), id = h.type.endsWith('out') ? null : h.target.closest?.('#fokus .boks[data-node]')?.dataset.node;
+  if (felt) for (const p of felt.querySelectorAll('.kant')) p.classList.toggle('aktiv', !!id && (p.dataset.a === id || p.dataset.b === id));
+};
+for (const t of ['pointerover', 'pointerout', 'focusin', 'focusout']) document.addEventListener(t, fremhev);
+let breddeVent; addEventListener('resize', () => { clearTimeout(breddeVent); breddeVent = setTimeout(tegnFokus, 150); });
 
 function tegn() {
   const [, navn = 'oversikt', arg] = location.hash.split('/');
   const vis = visninger[navn] ?? visninger.oversikt;
   $('#innhold').innerHTML = vis(arg ? decodeURIComponent(arg) : undefined);
+  tegnFokus(); settZoom();
   const ant = { indikatorer: iKommune(data.indikatorer).length, folkevalgte: iKommune(data.folkevalgte).length, selskaper: iKommune(data.kommunaleSelskaper).length, kontrakter: iKommune(data.kontrakter).length, saker: iKommune(data.saker).length };
   const aktiv = navn === 'folkevalgt' ? 'folkevalgte' : navn === 'selskap' ? 'selskaper' : visninger[navn] ? navn : 'oversikt';
   $('#nav').innerHTML = [['oversikt', 'Oversikt'], ['indikatorer', 'Indikatorer'], ['saker', 'Saker'], ['folkevalgte', 'Folkevalgte'], ['selskaper', 'Selskaper'], ['forbindelser', 'Forbindelser'], ['kontrakter', 'Kontrakter'], ['metode', 'Metode']]
