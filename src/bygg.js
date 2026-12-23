@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { lesCsv } from './lib/csv.js';
 import { normaliser } from './lib/navn.js';
-import { lagIndikatorer } from './indikatorer.js';
+import { lagIndikatorer, lagProtokollindikatorer } from './indikatorer.js';
 import { lagSelskapsindikatorer } from './selskaper.js';
 import { KATEGORIER, STATUSER, lesSaker } from './saker.js';
 
@@ -39,7 +39,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
   try { knrListe = (await readdir(raa)).filter((d) => /^\d{4}$/.test(d)).sort(); } catch { /* ingen */ }
   if (!knrListe.length) throw new Error(`Fant ingen kommuner i ${raa}. Kjør «npm run hent -- --kommune <nr>» først.`);
 
-  const data = { generert: new Date().toISOString(), demo, kategorier: KATEGORIER, statuser: STATUSER, kommuner: [], folkevalgte: [], selskaper: {}, kontrakter: [], kommunaleSelskaper: [], saker: [], indikatorer: [] };
+  const data = { generert: new Date().toISOString(), demo, kategorier: KATEGORIER, statuser: STATUSER, kommuner: [], folkevalgte: [], selskaper: {}, kontrakter: [], kommunaleSelskaper: [], saker: [], indikatorer: [], habilitetsvurderinger: [], sakstreff: [] };
   const fulleSelskaper = [];
   for (const knr of knrListe) {
     const kommune = await lesJson(path.join(raa, knr, 'kommune.json'));
@@ -51,10 +51,13 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     fulleSelskaper.push(...kommunale.selskaper);
     const folkevalgte = await lesAlleFolkevalgte(path.join(rot, 'innsendt', knr), knr);
     const eier = await lesJson(path.join(raa, knr, 'eierskap.json'), { personer: {}, aar: [] });
+    const prot = await lesJson(path.join(raa, knr, 'protokoller.json'), { vurderinger: [], sakstreff: [], antall: 0, utvalg: [] });
+    data.habilitetsvurderinger.push(...prot.vurderinger.map((v) => ({ ...v, knr })));
+    data.sakstreff.push(...prot.sakstreff.map((v) => ({ ...v, knr })));
     const naer = await lesJson(path.join(raa, knr, 'naerstaaende.json'), { personer: {} });
     for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; p.naerstaaende = naer.personer[p.id] ?? []; }
     Object.assign(data.selskaper, roller.selskaper);
-    data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
+    data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], protokoller: { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] }, harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
     data.folkevalgte.push(...folkevalgte);
     data.kontrakter.push(...kontrakter.kontrakter);
     data.saker.push(...kofa.saker.map((s) => ({
@@ -76,7 +79,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
       andre: (p.andreRoller ?? []).filter((r) => data.selskaper[r.orgnr]).map(({ orgnr, rolle, rollekode, identitet }) => ({ orgnr, rolle, rollekode, identitet })) })),
   })).sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
   const rang = { hoy: 0, middels: 1, uavklart: 2 };
-  data.indikatorer = [...lagIndikatorer(data), ...lagSelskapsindikatorer({ kommunaleSelskaper: fulleSelskaper, selskaper: data.selskaper })].sort((a, b) => rang[a.alvor] - rang[b.alvor]);
+  data.indikatorer = [...lagIndikatorer(data), ...lagProtokollindikatorer(data), ...lagSelskapsindikatorer({ kommunaleSelskaper: fulleSelskaper, selskaper: data.selskaper })].sort((a, b) => rang[a.alvor] - rang[b.alvor]);
 
   await mkdir(path.dirname(ut), { recursive: true });
   await writeFile(ut, JSON.stringify(data));
