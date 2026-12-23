@@ -53,7 +53,7 @@ function sakKort(s) {
 
 // Etterprøving: hvilke indikatorer var synlige i åpne registre før saken ble kjent?
 function forSaken(s) {
-  const ind = data.indikatorer.filter((i) => (s.orgnr ?? []).includes(i.selskapOrgnr) && i.synligFra && i.synligFra < s.dato);
+  const ind = data.indikatorer.filter((i) => (i.selskapOrgnre ?? [i.selskapOrgnr]).some((o) => (s.orgnr ?? []).includes(o)) && i.synligFra && i.synligFra < s.dato);
   if (!ind.length) return '';
   return `<details class="for"><summary>${ind.length} indikator${ind.length > 1 ? 'er' : ''} var synlig${ind.length > 1 ? 'e' : ''} i åpne registre før saken ble kjent</summary>
     <ul>${ind.map((i) => `<li><span class="brikke ${esc(i.alvor)}">${esc(ALVOR[i.type]?.[i.alvor] ?? i.alvor)}</span> ${esc(i.tittel)} <span class="meta">– synlig siden ${dato(i.synligFra)}</span></li>`).join('')}</ul>
@@ -117,7 +117,7 @@ const visninger = {
 
   selskaper() {
     const sel = iKommune(data.kommunaleSelskaper).filter((x) => treff(x.navn, x.naering, ...x.personer.map((p) => p.navn)));
-    const ant = (x) => data.indikatorer.filter((i) => i.selskapOrgnr === x.orgnr).length;
+    const ant = (x) => data.indikatorer.filter((i) => (i.selskapOrgnre ?? [i.selskapOrgnr]).includes(x.orgnr)).length;
     sel.sort((a, b) => ant(b) - ant(a) || a.navn.localeCompare(b.navn, 'nb'));
     return `<h1>Kommunalt eide selskaper</h1>
     <p class="ingress">Selskaper i kommunen som Enhetsregisteret fører som kommunalt eide, pluss selskaper som er lagt inn for hånd. Eieren kan være en annen kommune eller fylkeskommunen. Styrehistorikken er hentet fra Brønnøysundregistrenes kunngjøringer.</p>
@@ -129,7 +129,7 @@ const visninger = {
   selskap(orgnr) {
     const x = data.kommunaleSelskaper.find((k) => k.orgnr === orgnr);
     if (!x) return tom('Fant ikke selskapet.');
-    const ind = data.indikatorer.filter((i) => i.selskapOrgnr === orgnr);
+    const ind = data.indikatorer.filter((i) => (i.selskapOrgnre ?? [i.selskapOrgnr]).includes(orgnr));
     const saker = data.saker.filter((s) => (s.orgnr ?? []).includes(orgnr));
     const rader = x.personer.flatMap((p) => p.perioder.map((q) => ({ navn: p.navn, ...q }))).sort((a, b) => String(a.fra).localeCompare(String(b.fra)) || a.navn.localeCompare(b.navn, 'nb'));
     return `<p><a href="#/selskaper">← Alle selskaper</a></p><h1>${esc(x.navn)}</h1>
@@ -167,7 +167,7 @@ const visninger = {
     return `<div class="prosa"><h1>Metode, feilkilder og tilsvar</h1>
     <h2>Hva siden viser</h2>
     <ul><li><strong>Rolle hos leverandør:</strong> en folkevalgt har en registrert rolle i en virksomhet som står som vinner av en kunngjort kontrakt med kommunen.</li>
-    <li><strong>Annet foretak:</strong> en person i styret eller ledelsen i et kommunalt eid selskap har i samme tidsrom vært innehaver, leder eller eier i et privat foretak som er registrert på selskapets adresse, eller som driver med utbygging, anlegg, håndverk eller eiendomsdrift. En daglig leder som også er daglig leder i et annet selskap, tas alltid med. Slettede selskaper er med der historikken er hentet.</li>
+    <li><strong>Annet foretak:</strong> en person i styret eller ledelsen i et kommunalt eid selskap har i samme tidsrom vært innehaver, leder eller eier i et privat foretak som er registrert på selskapets adresse, eller som driver med utbygging, anlegg, håndverk eller eiendomsdrift. Leder- og styreverv som en daglig leder har i private selskaper, tas alltid med. Slettede selskaper er med der historikken er hentet.</li>
     <li><strong>Eier hos leverandør:</strong> en folkevalgt eier minst 5 prosent av en leverandør, direkte eller gjennom et holdingselskap. Krever at aksjonærregisteret er lagt inn.</li>
     <li><strong>Mulig slektskap:</strong> daglig leder eller styreleder og et annet styremedlem i et kommunalt eid selskap har samme etternavn i samme periode.</li>
     <li><strong>Dokumenterte saker:</strong> avgjørelser fra KOFA hentes automatisk. Andre saker (dommer, lovlighetskontroller, revisjonsrapporter) registreres manuelt og må ha kilde.</li></ul>

@@ -92,11 +92,11 @@ async function hent() {
         for (const x of slettede) {
           const h = await hentHistorikk(x.orgnr, x.slettet);
           for (const r of h.roller) {
-            if (!['DAGL', 'LEDE', 'INNH'].includes(r.rollekode)) continue;
+            if (!['DAGL', 'LEDE', 'MEDL', 'INNH'].includes(r.rollekode)) continue;
             const d = r.navn.trim().split(/\s+/), reg = { fornavn: d.slice(0, -1).join(' '), etternavn: d.at(-1) };
             for (const p of styrende) {
               if (!navnForenlig(p, reg)) continue;
-              (p.andreRoller ??= []).push({ orgnr: x.orgnr, rolle: { DAGL: 'Daglig leder', LEDE: 'Styrets leder', INNH: 'Innehaver' }[r.rollekode], rollekode: r.rollekode, sistEndret: r.fra, til: r.til, identitet: 'svak', registrertNavn: r.navn });
+              (p.andreRoller ??= []).push({ orgnr: x.orgnr, rolle: { DAGL: 'Daglig leder', LEDE: 'Styrets leder', MEDL: 'Styremedlem', INNH: 'Innehaver' }[r.rollekode], rollekode: r.rollekode, sistEndret: r.fra, til: r.til, identitet: 'svak', registrertNavn: r.navn });
               selskaper[x.orgnr] = { orgnr: x.orgnr, navn: x.navn, slettedato: x.slettet, slettetSelskap: true, adresse: h.adresser.at(-1)?.adresse ?? null, kommunenummer: knr };
               n++;
             }

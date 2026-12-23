@@ -56,12 +56,15 @@ export function lagSelskapsindikatorer({ kommunaleSelskaper, selskaper }) {
       for (const r of [...(p.andreRoller ?? []), ...eierroller]) {
         const e = selskaper[r.orgnr];
         if (!e || r.orgnr === s.orgnr || kommunale.has(r.orgnr) || ['1510', '1520'].includes(e.sektorkode)) continue;
+        // Datterselskaper i samme konsern (navnet begynner likt som det kommunale selskapet) er ikke egne foretak.
+        const forstav = (n) => normaliser(n).split(' ').slice(0, 2).join(' ');
+        if (normaliser(s.navn).split(' ').length > 2 && forstav(e.navn ?? '') === forstav(s.navn)) continue;
         const erEier = r.rollekode === 'EIER';
-        if ((!PRIVATE_FORMER.has(e.orgformKode) && !e.slettetSelskap && !erEier) || !EIERLIGNENDE.has(r.rollekode)) continue;
+        // Dobbeltrolle: daglig leder i det kommunale selskapet har også leder- eller styreverv i et privat selskap.
+        const dobbel = ['DAGL', 'LEDE', 'MEDL'].includes(r.rollekode) && styrende.some((x) => x.rollekode === 'DAGL');
+        if ((!PRIVATE_FORMER.has(e.orgformKode) && !e.slettetSelskap && !erEier) || !(EIERLIGNENDE.has(r.rollekode) || dobbel)) continue;
         const sammeAdresse = adresser.some((a) => adresseLik(a, e.adresse));
         const bransje = LEVERANDORBRANSJER.has(String(e.naeringskode ?? '').slice(0, 2));
-        // Dobbeltrolle: daglig leder i det kommunale selskapet er også daglig leder i et annet selskap.
-        const dobbel = r.rollekode === 'DAGL' && styrende.some((x) => x.rollekode === 'DAGL');
         const lederEier = erEier && styrende.some((x) => ['DAGL', 'LEDE'].includes(x.rollekode));
         if (!sammeAdresse && !bransje && !dobbel && !lederEier) continue;
         // Rollen i det private foretaket må ha vært registrert mens personen satt i det kommunale selskapet.
@@ -74,21 +77,22 @@ export function lagSelskapsindikatorer({ kommunaleSelskaper, selskaper }) {
       // Et styreverv i et aksjeselskap viser ikke eierskap (det kan være et konsern- eller datterselskap).
       // Aksjeselskaper tas bare med når personen er både daglig leder og styreleder, eller selskapet bærer etternavnet.
       for (const [orgnr, v] of perEnhet) {
-        if (v.e.orgformKode !== 'AS' || v.sikker) continue;
+        if (v.e.orgformKode !== 'AS') { v.personlig = !v.e.slettetSelskap; continue; }
         const koder = new Set(v.roller.map((r) => r.rollekode));
         const baererNavnet = ` ${normaliser(v.e.navn)} `.includes(` ${normaliser(p.etternavn)} `);
-        if (!(koder.has('DAGL') && koder.has('LEDE')) && !baererNavnet) perEnhet.delete(orgnr);
+        v.personlig = (koder.has('DAGL') && koder.has('LEDE')) || baererNavnet || koder.has('EIER');
+        if (!v.personlig && !v.sikker) perEnhet.delete(orgnr);
       }
       if (perEnhet.size) {
         // Én indikator per person og selskap, med alle foretakene samlet.
         const treff = [...perEnhet.entries()].map(([orgnr, v]) => ({ orgnr, ...v }));
         const overlapp = [...new Map(treff.flatMap((t) => t.overlapp).map((x) => [`${x.rollekode}${x.fra}`, x])).values()];
         const rolleHer = overlapp.map((x) => `${ROLLENAVN[x.rollekode]} ${aar(x.fra)}–${aar(x.til)}`).join(', ');
-        const sammeAdresse = treff.some((t) => t.sammeAdresse);
+        const sammeAdresse = treff.some((t) => t.sammeAdresse && t.personlig);
         const sterk = treff.every((t) => t.roller.some((r) => r.identitet === 'sterk'));
         const foretak = treff.map((t) => `${t.e.navn} (${[...new Set(t.roller.map((r) => r.rolle.toLowerCase()))].join(' og ')}; ${t.e.slettedato ? `slettet ${t.e.slettedato.slice(0, 4)}` : (t.e.naering ?? 'ukjent næring').toLowerCase()}${t.sammeAdresse ? `; samme adresse som selskapet: ${t.e.adresse}` : ''})`);
         ut.push({
-          id: `eget-${p.id}`, knr: s.knr, type: 'EGET_FORETAK',
+          id: `eget-${p.id}`, knr: s.knr, type: 'EGET_FORETAK', personnavn: normaliser(p.navn), selskapsnavn: s.navn,
           alvor: sammeAdresse ? 'hoy' : 'middels',
           tittel: `${p.navn} i ${s.navn} har ${treff.length === 1 ? 'rolle eller eierskap i ett annet foretak' : `roller eller eierskap i ${treff.length} andre foretak`}${sammeAdresse ? ', blant dem på selskapets adresse' : ''}`,
           forklaring: `${p.navn} er registrert som ${rolleHer} i det kommunalt eide selskapet ${s.navn}, og har i samme tidsrom vært registrert i: ${foretak.join('; ')}.`
@@ -124,6 +128,17 @@ export function lagSelskapsindikatorer({ kommunaleSelskaper, selskaper }) {
       });
     }
   }
+  // Samme person med de samme foretakene i flere kommunale selskaper (typisk et konsern) vises én gang.
+  const samlet = new Map();
+  for (const i of ut) {
+    const n = i.type === 'EGET_FORETAK' ? `${i.knr}|${i.personnavn}|${i.kilder.slice(1).map((k) => k.url).sort().join(',')}` : i.id;
+    const f = samlet.get(n);
+    if (!f) { samlet.set(n, { ...i, selskapOrgnre: [i.selskapOrgnr] }); continue; }
+    f.selskapOrgnre.push(i.selskapOrgnr);
+    f.forklaring += ` Vedkommende har også verv i ${i.selskapsnavn}.`;
+    if (i.alvor === 'hoy') f.alvor = 'hoy';
+    if (i.synligFra && (!f.synligFra || i.synligFra < f.synligFra)) f.synligFra = i.synligFra;
+  }
   const rang = { hoy: 0, middels: 1, uavklart: 2 };
-  return ut.sort((a, b) => rang[a.alvor] - rang[b.alvor] || String(a.synligFra).localeCompare(String(b.synligFra)));
+  return [...samlet.values()].sort((a, b) => rang[a.alvor] - rang[b.alvor] || String(a.synligFra).localeCompare(String(b.synligFra)));
 }

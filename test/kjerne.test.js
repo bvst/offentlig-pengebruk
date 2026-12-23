@@ -99,7 +99,7 @@ test('perioder: den som mangler i neste styrekunngjøring, regnes som fratrådt'
 });
 
 test('selskapsindikatorer: eget foretak på samme adresse, felles etternavn, og datering', () => {
-  const sel = { orgnr: '000000301', knr: '9999', navn: 'Vann AS', adresse: null, naaRoller: [], historikk: { adresser: [{ fra: '2005-01-01', adresse: 'Eksempelveien 1' }], roller: [
+  const sel = { orgnr: '000000301', knr: '9999', navn: 'Eksempelvik Vann AS', adresse: null, naaRoller: [], historikk: { adresser: [{ fra: '2005-01-01', adresse: 'Eksempelveien 1' }], roller: [
     { rollekode: 'DAGL', navn: 'Per Testmann', fra: '2001-06-01', til: null }, { rollekode: 'MEDL', navn: 'Ola Testmann', fra: '2011-01-01', til: '2020-01-01' },
     { rollekode: 'MEDL', navn: 'Kari Eksempel', fra: '2011-01-01', til: '2014-01-01' }, { rollekode: 'VARA', navn: 'Nora Fiktiv', fra: '2011-01-01', til: null }] } };
   sel.personer = personerISelskap(sel);
@@ -109,7 +109,7 @@ test('selskapsindikatorer: eget foretak på samme adresse, felles etternavn, og 
   rolle('Kari Eksempel', '3', 'INNH', '2016-01-01');  // registrert etter at hun gikk ut av styret
   rolle('Nora Fiktiv', '2', 'INNH', '2000-01-01');    // bare varamedlem
   sel.personer.find((p) => p.navn === 'Per Testmann').andreRoller.push({ orgnr: '4', rolle: 'Styrets leder', rollekode: 'LEDE', sistEndret: '2002-01-01', identitet: 'svak' }); // konsernselskap, ikke eget
-  const selskaper = { 1: { navn: 'Service', orgformKode: 'ENK', naeringskode: '96.0', adresse: 'EKSEMPELVEIEN 1' }, 2: { navn: 'Testmann Bygg AS', orgformKode: 'AS', naeringskode: '41.200', adresse: 'X' }, 4: { navn: 'Konsern Datter AS', orgformKode: 'AS', naeringskode: '41.200', adresse: 'Eksempelveien 1' }, 3: { navn: 'Graving', orgformKode: 'ENK', naeringskode: '43.1', adresse: 'Y' } };
+  const selskaper = { 1: { navn: 'Service', orgformKode: 'ENK', naeringskode: '96.0', adresse: 'EKSEMPELVEIEN 1' }, 2: { navn: 'Testmann Bygg AS', orgformKode: 'AS', naeringskode: '41.200', adresse: 'X' }, 4: { navn: 'Eksempelvik Vann Datter AS', orgformKode: 'AS', naeringskode: '41.200', adresse: 'Eksempelveien 1' }, 3: { navn: 'Graving', orgformKode: 'ENK', naeringskode: '43.1', adresse: 'Y' } };
   const ind = lagSelskapsindikatorer({ kommunaleSelskaper: [sel], selskaper });
   assert.deepEqual(ind.map((i) => [i.type, i.alvor, i.synligFra]), [['EGET_FORETAK', 'hoy', '2003-01-01'], ['EGET_FORETAK', 'middels', '2011-01-01'], ['FELLES_ETTERNAVN', 'uavklart', '2011-01-01']]);
 });
