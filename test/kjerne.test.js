@@ -298,3 +298,12 @@ test('lovoppfyllelse: finnes på tidligere kommunenummer, med plassering og medi
   assert.deepEqual([l.sektorer[0].indeks, l.sektorer[0].median, l.sektorer[0].indikatorer[1].verdi], [0.5, 0.5, null]);
   assert.equal(lovoppfyllelse(liste, ['9999']), null);
 });
+
+test('møteprotokoll: en forening med samme navn som en valgliste gir ikke sakstreff', () => {
+  const tekst = PROTOKOLL.replaceAll('Eksempelvik Bygg og Anlegg AS', 'Sammen for Eksempelvik');
+  const selskaper = { '000000802': { navn: 'SAMMEN FOR EKSEMPELVIK', naeringskode: '94.992' } };
+  const ola = { id: 'ola', knr: '9999', navn: 'Ola Testmann', fornavn: 'Ola', etternavn: 'Testmann', roller: [{ orgnr: '000000802', rolle: 'Styrets leder', rollekode: 'LEDE', identitet: 'sterk' }] };
+  const protokoller = [{ id: 'm1', utvalg: 'Kommunestyret', dato: '2026-03-01', url: 'https://eksempel.invalid/p.pdf', tekst }];
+  assert.equal(analyser({ protokoller, folkevalgte: [{ ...ola, parti: 'Høyre' }], selskaper }).sakstreff.length, 1);
+  assert.equal(analyser({ protokoller, folkevalgte: [{ ...ola, parti: 'Sammen for Eksempelvik' }], selskaper }).sakstreff.length, 0);
+});
