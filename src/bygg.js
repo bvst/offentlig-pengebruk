@@ -57,7 +57,7 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
     const naer = await lesJson(path.join(raa, knr, 'naerstaaende.json'), { personer: {} });
     for (const p of folkevalgte) { p.roller = roller.personer[p.id] ?? []; p.eierskap = eier.personer[p.id] ?? []; p.naerstaaende = naer.personer[p.id] ?? []; }
     Object.assign(data.selskaper, roller.selskaper);
-    data.kommuner.push({ ...kommune, hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], protokoller: { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] }, harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
+    data.kommuner.push({ ...kommune, okonomi: await lesJson(path.join(raa, knr, 'okonomi.json'), null), hentet: { roller: roller.hentet ?? null, kontrakter: kontrakter.hentet ?? null, kofa: kofa.hentet ?? null }, aksjonaeraar: eier.aar ?? [], protokoller: { antall: prot.antall ?? 0, fra: prot.fra ?? null, utvalg: prot.utvalg ?? [] }, harFolkevalgtliste: folkevalgte.some((p) => !p.tidligere) });
     data.folkevalgte.push(...folkevalgte);
     data.kontrakter.push(...kontrakter.kontrakter);
     data.saker.push(...kofa.saker.map((s) => ({
@@ -83,5 +83,15 @@ export async function bygg({ demo = false, ut = 'site/data/data.json' } = {}) {
 
   await mkdir(path.dirname(ut), { recursive: true });
   await writeFile(ut, JSON.stringify(data));
+  return data;
+}
+
+/** Bytter bare ut økonomitallene i en ferdig bygget datafil, uten at de øvrige rådataene trenger å ligge lokalt. */
+export async function oppdaterOkonomi({ fil = 'site/data/data.json', raa = 'data/raa' } = {}) {
+  const data = await lesJson(fil);
+  if (!data) throw new Error(`Fant ikke ${fil}. Kjør «npm run bygg» først.`);
+  if (data.demo) throw new Error(`${fil} inneholder demodata. Kjør «npm run bygg» først.`);
+  for (const k of data.kommuner) k.okonomi = await lesJson(path.join(raa, k.knr, 'okonomi.json'), k.okonomi ?? null);
+  await writeFile(fil, JSON.stringify(data));
   return data;
 }

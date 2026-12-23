@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { bygg, lesAlleFolkevalgte } from './bygg.js';
+import { bygg, lesAlleFolkevalgte, oppdaterOkonomi } from './bygg.js';
 import { finnKommunaleSelskaper, finnKommune, finnOrgnrForNavn, finnRollerIFil, hentEnhet, hentForetakIKommune, hentRollerForEnhet, lastNedRoller } from './kilder/brreg.js';
 import { hentKontrakter } from './kilder/doffin.js';
 import { hentSaker } from './kilder/kofa.js';
+import { hentOkonomi } from './kilder/ssb.js';
 import { hentProtokoller } from './kilder/protokoller.js';
 import { analyser } from './protokoller.js';
 import { finnSlettedeIKommune, hentHistorikk } from './kilder/kunngjoringer.js';
@@ -19,7 +20,7 @@ const logg = (m) => console.log(m);
 
 async function hent() {
   const knrListe = String(flagg('kommune', '')).split(',').map((s) => s.trim()).filter(Boolean);
-  if (!knrListe.length || knrListe.some((k) => !/^\d{4}$/.test(k))) throw new Error('Bruk: npm run hent -- --kommune 5001[,0301] [--fra 2019-01-01] [--slettede]');
+  if (!knrListe.length || knrListe.some((k) => !/^\d{4}$/.test(k))) throw new Error('Bruk: npm run hent -- --kommune 5001[,0301] [--fra 2019-01-01] [--slettede] [--bare-okonomi]');
   const fra = flagg('fra', '2019-01-01');
   const naa = new Date().toISOString();
   let rollefil = null;
@@ -31,6 +32,9 @@ async function hent() {
     const mappe = path.join('data/raa', knr);
     await mkdir(mappe, { recursive: true });
     const skriv = (navn, d) => writeFile(path.join(mappe, navn), JSON.stringify(d, null, 1));
+    // Kommuneøkonomi fra SSB. Med --bare-okonomi hentes ikke noe annet.
+    try { await skriv('okonomi.json', { hentet: naa, ...await hentOkonomi(kommune, { logg }) }); } catch (e) { logg(`Økonomitall ble ikke hentet: ${e.message}`); }
+    if (flagg('bare-okonomi', false) === true) continue;
     await skriv('kommune.json', kommune);
 
     const kontrakter = await hentKontrakter(kommune, { fra, logg });
@@ -194,9 +198,12 @@ async function hent() {
 }
 
 try {
-  if (kommando === 'hent') { await hent(); logg('\nFerdig. Kjør «npm run bygg» for å oppdatere nettsiden.'); }
-  else if (kommando === 'bygg') {
+  if (kommando === 'hent') { await hent(); logg(`\nFerdig. Kjør «npm run bygg${flagg('bare-okonomi', false) === true ? ' -- --bare-okonomi' : ''}» for å oppdatere nettsiden.`); }
+  else if (kommando === 'bygg' && flagg('bare-okonomi', false) === true) {
+    const d = await oppdaterOkonomi();
+    logg(`Oppdaterte økonomitallene i site/data/data.json for ${d.kommuner.filter((k) => k.okonomi).map((k) => k.navn).join(', ') || 'ingen kommuner'}`);
+  } else if (kommando === 'bygg') {
     const d = await bygg({ demo: flagg('demo', false) === true });
     logg(`Bygget site/data/data.json${d.demo ? ' (DEMODATA)' : ''}: ${d.kommuner.length} kommune(r), ${d.folkevalgte.length} folkevalgte, ${d.kontrakter.length} kontrakter, ${d.saker.length} saker, ${d.indikatorer.length} indikatorer`);
-  } else { logg('Kommandoer: hent --kommune <nr>, bygg [--demo]'); process.exitCode = 1; }
+  } else { logg('Kommandoer: hent --kommune <nr> [--bare-okonomi], bygg [--demo] [--bare-okonomi]'); process.exitCode = 1; }
 } catch (e) { console.error(`Feil: ${e.message}`); process.exitCode = 1; }

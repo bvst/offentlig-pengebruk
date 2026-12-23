@@ -37,7 +37,7 @@ h2 { font: 700 1.25rem/1.25 var(--serif); margin: 2.2rem 0 .7rem; }
 h3 { font-size: 1.02rem; margin: 0 0 .35rem; line-height: 1.35; }
 .ingress { color: var(--dempet); max-width: 46rem; margin: 0 0 1.25rem; }
 .tall { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0; border: 1px solid var(--strek); background: var(--flate); border-radius: 6px; overflow: hidden; }
-.tall a { padding: 1rem 1.1rem; text-decoration: none; color: inherit; border-right: 1px solid var(--strek); margin-right: -1px; border-bottom: 1px solid var(--strek); margin-bottom: -1px; }
+.tall > * { padding: 1rem 1.1rem; text-decoration: none; color: inherit; border-right: 1px solid var(--strek); margin-right: -1px; border-bottom: 1px solid var(--strek); margin-bottom: -1px; }
 .tall a:hover { background: var(--papir); }
 .tall b { display: block; font: 700 2rem/1 var(--serif); font-variant-numeric: tabular-nums; }
 .tall span { color: var(--dempet); font-size: .9rem; }
@@ -132,4 +132,47 @@ button.boks:hover { border-color: var(--blekk); }
 @media (max-width: 760px) {
   .forb { grid-template-columns: minmax(0, 1fr); }
   .forb-liste { position: static; max-height: 15rem; }
+}
+
+/* Økonomi */
+.diagrammer { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .8rem; }
+.dia { margin: 0; background: var(--flate); border: 1px solid var(--strek); border-radius: 6px; padding: .8rem .9rem .6rem; }
+.dia figcaption { margin-bottom: .3rem; line-height: 1.3; }
+.dia figcaption .meta { color: var(--dempet); font-size: .85rem; }
+.dia svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dia p { margin: .4rem 0 0; }
+.rutenett { stroke: var(--strek); stroke-width: 1; }
+.rutenett.null { stroke: var(--dempet); }
+.akse { font: 10px var(--sans); fill: var(--dempet); font-variant-numeric: tabular-nums; }
+.verdi { font: 600 11px var(--sans); fill: var(--blekk); font-variant-numeric: tabular-nums; }
+.serie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.serie.s-kommune { stroke: var(--n-person); stroke-width: 2.5; }
+.serie.s-gruppe { stroke: var(--n-kommunalt); }
+.serie.s-landet { stroke: var(--n-annet); stroke-dasharray: 5 4; }
+.anbefalt { stroke: var(--blekk); stroke-width: 1; stroke-dasharray: 1 3; stroke-linecap: round; }
+.punkt { stroke: var(--flate); stroke-width: 2; }
+.punkt.s-kommune { fill: var(--n-person); } .punkt.s-gruppe { fill: var(--n-kommunalt); } .punkt.s-landet { fill: var(--n-annet); }
+.kol rect { fill: transparent; }
+.kol .sikt { stroke: var(--dempet); stroke-width: 1; }
+.kol .sikt, .kol .punkt { opacity: 0; }
+.kol:hover .sikt, .kol:hover .punkt { opacity: 1; }
+.stolper { background: var(--flate); border: 1px solid var(--strek); border-radius: 6px; padding: .5rem .9rem; }
+.stolper .rad { display: grid; grid-template-columns: minmax(8rem, 15rem) minmax(4rem, 1fr) 5.5rem; gap: .8rem; align-items: center; padding: .28rem 0; font-size: .92rem; }
+.stolper .rad:hover { background: var(--papir); }
+.stolper .vd { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spor { position: relative; height: 1.3rem; }
+.spor i { position: absolute; }
+.spor .null { top: -.28rem; bottom: -.28rem; width: 1px; background: var(--dempet); }
+.spor .stolpe { top: .25rem; bottom: .25rem; background: var(--n-person); border-radius: 0 4px 4px 0; }
+.spor .stolpe.neg { border-radius: 4px 0 0 4px; }
+.m-landet { top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--blekk); box-shadow: 0 0 0 1.5px var(--flate); }
+.m-gruppe { top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--n-kommunalt); box-shadow: 0 0 0 2px var(--flate); }
+.graf-tegn i { display: inline-block; position: static; margin: 0; }
+.graf-tegn .tegn-stolpe { width: 22px; height: 10px; background: var(--n-person); border-radius: 0 4px 4px 0; }
+.graf-tegn .m-landet { height: 16px; } .graf-tegn .m-gruppe { margin: 0; }
+.tips { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; background: var(--blekk); color: var(--papir); font-size: .82rem; line-height: 1.4; padding: .4rem .6rem; border-radius: 4px; max-width: 20rem; }
+.tips strong, .tips span { display: block; }
+@media (max-width: 560px) {
+  .stolper .rad { grid-template-columns: minmax(0, 1fr) 5.5rem; gap: .1rem .8rem; }
+  .stolper .nv { grid-column: 1 / -1; }
 }
