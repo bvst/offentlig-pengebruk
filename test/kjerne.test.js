@@ -232,3 +232,12 @@ test('SSB: JSON-stat leses etter dimensjonenes indeks, ikke rekkefølgen på nø
   assert.equal(v({ R: 'finnes-ikke', Tid: '2025' }), null);
   assert.deepEqual(v.koder('R'), ['a', 'b']);
 });
+
+import { robekStatus } from '../src/bygg.js';
+
+test('ROBEK: status følger den innsendte listen, og uten liste vises ingenting', () => {
+  const liste = { oppdatert: '2026-10-09', kilde: 'https://x', kommuner: [{ knr: '3334', navn: 'Flesberg', hjemmel: ['a', 'c'] }] };
+  assert.deepEqual(robekStatus(liste, '3334'), { oppdatert: '2026-10-09', kilde: 'https://x', registrert: true, hjemmel: ['a', 'c'] });
+  assert.equal(robekStatus(liste, '3332').registrert, false);
+  assert.equal(robekStatus(null, '3332'), null);
+});

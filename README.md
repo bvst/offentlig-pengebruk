@@ -60,7 +60,8 @@ Se `data/innsendt/LESMEG.md`.
 - Doffin viser bare kunngjorte anskaffelser, ikke faktiske utbetalinger eller kjøp under terskelverdi.
 - KOFA-saker finnes ved tekstsøk på kommunenavnet; saker der sammendraget ikke nevner kommunen, kan mangle.
 - Økonomitallene er kommunenes egne KOSTRA-tall for konsernet. For sammenslåtte kommuner vises bare tall
-  fra og med sammenslåingen. ROBEK-registeret hentes ikke (regjeringen.no slipper ikke inn automatiske oppslag).
+  fra og med sammenslåingen. ROBEK-listen kan ikke hentes automatisk (regjeringen.no slipper ikke inn
+  automatiske oppslag) og ligger i `data/innsendt/robek.json`. Den må oppdateres for hånd.
 - Om en folkevalgt faktisk fratrådte i en sak, står bare i møteprotokollene.
 
 ## Oppbygging
