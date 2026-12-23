@@ -58,7 +58,7 @@ async function opengov(kilde, fra, logg) {
         if (dato < fra || dato > idag || ut.some((x) => x.id === `og-${m[1]}`)) continue;
         const side = `${rot}/Meetings/Details/${m[1]}`;
         const html = await hentTekst(side, { takt: 400 }, dato < idag.slice(0, 4) ? 24 * 30 : 24);
-        const fil = [...html.matchAll(/href="([^"]*\/File\/Details\/\d+\.pdf)\?fileName=([^&"]+)/g)].find((f) => /^protokoll/i.test(decodeURIComponent(f[2]).replace(/\+/g, ' ')));
+        const fil = [...html.matchAll(/href="([^"]*\/File\/Details\/\d+\.pdf)\?fileName=([^&"]+)/gi)].find((f) => /^protokoll/i.test(decodeURIComponent(f[2]).replace(/\+/g, ' ')));
         if (!fil) continue;
         const url = fil[1].startsWith('http') ? fil[1] : kilde.base + fil[1];
         try { ut.push({ id: `og-${m[1]}`, utvalg: navn, dato, url, side, tekst: await pdfTekst(url) }); } catch (e) { logg(`  hopper over protokoll ${navn} ${dato}: ${e.message}`); }
