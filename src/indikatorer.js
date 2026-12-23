@@ -100,7 +100,7 @@ export function lagProtokollindikatorer({ folkevalgte, sakstreff = [] }) {
   const grupper = new Map();
   for (const t of sakstreff) {
     // Bare saker som trolig gjelder virksomheten; en enkelt omtale i et innlegg er for svakt.
-    if (!t.tilStede || t.habilitet || !t.gjelderVirksomheten) continue;
+    if (!t.tilStede || t.habilitet || !t.gjelderVirksomheten || t.tilknytning) continue;
     const n = `${t.personId}|${t.orgnr}`;
     if (!grupper.has(n)) grupper.set(n, []);
     grupper.get(n).push(t);
@@ -123,4 +123,67 @@ export function lagProtokollindikatorer({ folkevalgte, sakstreff = [] }) {
     });
   }
   return ut;
+}
+
+const LEVERANDORTYPER = new Set(['ROLLE_HOS_LEVERANDOR', 'EIER_HOS_LEVERANDOR', 'MULIG_NAERSTAAENDE']);
+const DAG = 86_400_000;
+
+/**
+ * Svarer på spørsmålet leverandørindikatorene stiller: finnes saken igjen i møteprotokollene?
+ * Hver indikator om en leverandør får feltet «protokoll» med sakene som nevner virksomheten, om den folkevalgte
+ * står som møtt, hva som er protokollert om habilitet (også for andre folkevalgte), og avstanden i tid til kontrakten.
+ * Kommuner der protokollene ikke er lest, får ikke feltet.
+ */
+export function kobleProtokoller({ indikatorer = [], sakstreff = [], habilitetsvurderinger = [], kontrakter = [], kommuner = [], folkevalgte = [], selskaper = {} }) {
+  const navnAv = (id) => folkevalgte.find((p) => p.id === id)?.navn ?? null;
+  const norm = (t) => ` ${String(t ?? '').toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim()} `;
+  for (const i of indikatorer) {
+    if (!LEVERANDORTYPER.has(i.type)) continue;
+    const lest = kommuner.find((k) => k.knr === i.knr)?.protokoller;
+    if (!lest?.antall) { delete i.protokoll; continue; }
+    const selskap = selskaper[i.orgnr]?.navn ?? sakstreff.find((t) => t.orgnr === i.orgnr)?.selskap ?? i.orgnr;
+    const kortnavn = norm(selskap).replace(/ (as|asa|sa|ans|da|ba|ks|if|kf|iks) $/, ' ');
+    const datoer = kontrakter.filter((k) => i.kontraktIder?.includes(k.id) && k.dato).map((k) => Date.parse(k.dato));
+    const saker = new Map();
+    for (const t of sakstreff) {
+      if (t.knr !== i.knr || t.orgnr !== i.orgnr) continue;
+      const n = `${t.protokollId}|${t.sak}`, egen = t.personId === i.personId;
+      if (!saker.has(n)) saker.set(n, { dato: t.dato, utvalg: t.utvalg, sak: t.sak, tittel: t.tittel, url: t.url, iTittel: !!t.iTittel, antallOmtaler: t.antallOmtaler ?? 0, gjelderVirksomheten: !!t.gjelderVirksomheten, omtale: t.omtale ?? null, motte: null, habilitet: null, _n: n });
+      if (egen) Object.assign(saker.get(n), { motte: !!t.tilStede, habilitet: t.habilitet ?? null });
+    }
+    // Habilitetsvurderinger i de samme sakene, og vurderinger som selv nevner virksomheten (også for andre folkevalgte).
+    for (const v of habilitetsvurderinger) {
+      if (v.knr !== i.knr) continue;
+      const n = `${v.protokollId}|${v.sak}`, nevner = kortnavn.trim().length >= 9 && norm(`${v.tittel} ${v.tekst}`).includes(kortnavn);
+      if (!saker.has(n) && nevner) saker.set(n, { dato: v.dato, utvalg: v.utvalg, sak: v.sak, tittel: v.tittel, url: v.url, iTittel: false, antallOmtaler: 0, gjelderVirksomheten: false, omtale: null, motte: null, habilitet: null, _n: n });
+      const s = saker.get(n);
+      if (!s || !(nevner || s.gjelderVirksomheten)) continue;
+      s.vurdering = { utfall: v.utfall, tekst: v.tekst, nevnerVirksomheten: nevner };
+      const egen = (v.personer ?? []).find((x) => x.id === i.personId);
+      if (egen && !s.habilitet) s.habilitet = egen.utfall;
+    }
+    const liste = [...saker.values()].map(({ _n, ...s }) => {
+      // Negativt tall: saken ble behandlet før kontrakten ble kunngjort.
+      const avstand = datoer.map((d) => Math.round((Date.parse(s.dato) - d) / DAG)).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+      const relevant = s.gjelderVirksomheten || !!s.vurdering?.nevnerVirksomheten;
+      return { ...s, relevant, ...(relevant && avstand !== undefined && avstand >= -90 && avstand <= 30 ? { dagerFraKontrakt: avstand } : {}) };
+    }).sort((a, b) => b.relevant - a.relevant || String(b.dato).localeCompare(String(a.dato)));
+    const rel = liste.filter((s) => s.relevant), motte = rel.filter((s) => s.motte), vurdert = motte.filter((s) => s.habilitet), ukjent = rel.filter((s) => s.motte === null && !s.habilitet);
+    // Hvem vurderingene gjelder, navngis ikke her: teksten fra protokollen vises i stedet, så ingen knyttes maskinelt til feil sak.
+    const medVurdering = rel.filter((s) => s.vurdering && !s.habilitet).length;
+    const navn = navnAv(i.personId) ?? 'Den folkevalgte', ant = (n, en, fl) => `${n === 1 ? en : `${n} ${fl}`}`;
+    const deler = [];
+    if (!liste.length) deler.push(`${selskap} er ikke funnet nevnt i de ${lest.antall} møteprotokollene som er lest.`);
+    else {
+      deler.push(`${selskap} er nevnt i ${ant(liste.length, 'én sak', 'saker')} i møteprotokollene${rel.length ? `, og ${rel.length === liste.length ? (rel.length === 1 ? 'den' : 'alle') : rel.length} gjelder trolig virksomheten` : ', men ingen av dem ser ut til å gjelde virksomheten selv'}.`);
+      if (rel.length) {
+        if (motte.length) deler.push(`${navn} står som møtt i ${motte.length === rel.length ? (rel.length === 1 ? 'saken' : 'alle') : `${motte.length} av dem`}; ${vurdert.length ? `habiliteten er protokollert i ${vurdert.length === motte.length && motte.length > 1 ? 'alle' : vurdert.length}${vurdert.some((s) => s.habilitet === 'inhabil') ? ` (inhabil i ${vurdert.filter((s) => s.habilitet === 'inhabil').length})` : ''}` : 'ingen habilitetsvurdering er protokollert for vedkommende'}.`);
+        else if (ukjent.length === rel.length) deler.push(`Det er ikke undersøkt om ${navn} møtte i ${rel.length === 1 ? 'saken' : 'sakene'}.`);
+        else deler.push(`${navn} står ikke som møtt i ${rel.length === 1 ? 'saken' : 'noen av dem'}.`);
+        if (medVurdering) deler.push(`I ${medVurdering === 1 ? (rel.length === 1 ? 'saken' : 'én av sakene') : `${medVurdering} av sakene`} er habiliteten til andre folkevalgte protokollert.`);
+      }
+    }
+    i.protokoll = { antallLest: lest.antall, fra: lest.fra ?? null, oppsummering: deler.join(' '), saker: liste };
+  }
+  return indikatorer;
 }

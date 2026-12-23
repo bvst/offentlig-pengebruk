@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { bygg, lesAlleFolkevalgte, oppdaterOkonomi } from './bygg.js';
+import { bygg, lesAlleFolkevalgte, oppdaterOkonomi, oppdaterProtokoller } from './bygg.js';
 import { finnKommunaleSelskaper, finnKommune, finnOrgnrForNavn, finnRollerIFil, hentEnhet, hentForetakIKommune, hentRollerForEnhet, lastNedRoller } from './kilder/brreg.js';
 import { hentKontrakter } from './kilder/doffin.js';
 import { hentSaker } from './kilder/kofa.js';
@@ -18,9 +18,41 @@ const [kommando, ...rest] = process.argv.slice(2);
 const flagg = (navn, reserve) => { const i = rest.indexOf(`--${navn}`); return i < 0 ? reserve : (rest[i + 1]?.startsWith('--') || rest[i + 1] == null ? true : rest[i + 1]); };
 const logg = (m) => console.log(m);
 
+/** Leser møteprotokollene: protokollerte habilitetsvurderinger, og saker som nevner en virksomhet en folkevalgt er knyttet til. */
+async function lesProtokoller({ knr, naa, skriv, folkevalgte, selskaper, kontrakter }) {
+  const kilde = JSON.parse(await readFile('data/protokollkilder.json', 'utf8').catch(() => '{}'))[knr];
+  if (!kilde) return;
+  const fraProt = flagg('protokoller-fra', '2023-10-01');
+  logg(`Henter møteprotokoller siden ${fraProt} …`);
+  try {
+    const protokoller = await hentProtokoller(kilde, { fra: fraProt, logg });
+    const alias = {};
+    for (const a of lesCsv(await readFile(path.join('data/innsendt', knr, 'alias.csv'), 'utf8').catch(() => ''))) if (a.orgnr && a.alias) (alias[a.orgnr] ??= []).push(a.alias);
+    const funn = analyser({ protokoller, folkevalgte, selskaper, alias, kontrakter });
+    await skriv('protokoller.json', { hentet: naa, fra: fraProt, antall: protokoller.length, utvalg: [...new Set(protokoller.map((x) => x.utvalg))].sort(), ...funn });
+    logg(`  ${protokoller.length} protokoller lest: ${funn.vurderinger.length} saker med protokollert habilitetsvurdering, ${funn.sakstreff.length} saker som nevner en virksomhet en folkevalgt er knyttet til`);
+  } catch (e) { logg(`  Møteprotokoller ble ikke lest: ${e.message}`); }
+}
+
+/** Leser bare møteprotokollene på nytt. Roller, eierskap og kontrakter tas fra den ferdig byggede datafilen. */
+async function hentBareProtokoller(knrListe) {
+  const data = JSON.parse(await readFile('site/data/data.json', 'utf8').catch(() => 'null'));
+  if (!data || data.demo) throw new Error('Fant ingen bygget datafil med ekte data. Kjør «npm run hent» og «npm run bygg» først.');
+  for (const knr of knrListe) {
+    const k = data.kommuner.find((x) => x.knr === knr);
+    if (!k) { logg(`Kommune ${knr} finnes ikke i site/data/data.json; hopper over.`); continue; }
+    logg(`\n== ${k.navn} kommune (${knr})`);
+    const mappe = path.join('data/raa', knr);
+    await mkdir(mappe, { recursive: true });
+    await lesProtokoller({ knr, naa: new Date().toISOString(), skriv: (navn, d) => writeFile(path.join(mappe, navn), JSON.stringify(d, null, 1)),
+      folkevalgte: data.folkevalgte.filter((p) => p.knr === knr && !p.tidligere), selskaper: data.selskaper, kontrakter: data.kontrakter.filter((c) => c.knr === knr) });
+  }
+}
+
 async function hent() {
   const knrListe = String(flagg('kommune', '')).split(',').map((s) => s.trim()).filter(Boolean);
-  if (!knrListe.length || knrListe.some((k) => !/^\d{4}$/.test(k))) throw new Error('Bruk: npm run hent -- --kommune 5001[,0301] [--fra 2019-01-01] [--slettede] [--bare-okonomi]');
+  if (!knrListe.length || knrListe.some((k) => !/^\d{4}$/.test(k))) throw new Error('Bruk: npm run hent -- --kommune 5001[,0301] [--fra 2019-01-01] [--slettede] [--bare-okonomi] [--bare-protokoller]');
+  if (flagg('bare-protokoller', false) === true) return hentBareProtokoller(knrListe);
   const fra = flagg('fra', '2019-01-01');
   const naa = new Date().toISOString();
   let rollefil = null;
@@ -177,20 +209,8 @@ async function hent() {
       for (const orgnr of new Set(Object.values(personer).flat().map((r) => r.orgnr))) selskaper[orgnr] ??= await hentEnhet(orgnr);
 
       // Møteprotokoller: protokollerte habilitetsvurderinger, og saker som nevner en virksomhet der en folkevalgt har rolle.
-      const kilde = JSON.parse(await readFile('data/protokollkilder.json', 'utf8').catch(() => '{}'))[knr];
-      if (kilde && flagg('uten-protokoller', false) !== true) {
-        const fraProt = flagg('protokoller-fra', '2023-10-01');
-        logg(`Henter møteprotokoller siden ${fraProt} …`);
-        try {
-          const protokoller = await hentProtokoller(kilde, { fra: fraProt, logg });
-          const naaFolkevalgte = folkevalgte.filter((p) => !p.tidligere).map((p) => ({ ...p, roller: personer[p.id] ?? [] }));
-          const alias = {};
-          for (const a of lesCsv(await readFile(path.join('data/innsendt', knr, 'alias.csv'), 'utf8').catch(() => ''))) if (a.orgnr && a.alias) (alias[a.orgnr] ??= []).push(a.alias);
-          const funn = analyser({ protokoller, folkevalgte: naaFolkevalgte, selskaper, alias });
-          await skriv('protokoller.json', { hentet: naa, fra: fraProt, antall: protokoller.length, utvalg: [...new Set(protokoller.map((x) => x.utvalg))].sort(), ...funn });
-          logg(`  ${protokoller.length} protokoller lest: ${funn.vurderinger.length} saker med protokollert habilitetsvurdering, ${funn.sakstreff.length} saker som nevner en virksomhet der en folkevalgt har rolle`);
-        } catch (e) { logg(`  Møteprotokoller ble ikke lest: ${e.message}`); }
-      }
+      if (flagg('uten-protokoller', false) !== true) await lesProtokoller({ knr, naa, skriv, selskaper, kontrakter,
+        folkevalgte: folkevalgte.filter((p) => !p.tidligere).map((p) => ({ ...p, roller: personer[p.id] ?? [], eierskap: eierskap[p.id] ?? [], naerstaaende: naerstaaende[p.id] ?? [] })) });
       for (const orgnr of Object.keys(selskaper)) if (!Object.values(personer).flat().some((r) => r.orgnr === orgnr) && !styrende.some((p) => p.andreRoller?.some((r) => r.orgnr === orgnr)) && !Object.values(eierskap).flat().some((e) => e.orgnr === orgnr) && !Object.values(naerstaaende).flat().some((n) => n.fellesOrgnr === orgnr || n.roller.some((r) => r.orgnr === orgnr))) delete selskaper[orgnr];
       logg(`Roller: ${Object.keys(personer).length} av ${folkevalgte.length} folkevalgte har registrerte roller (${Object.keys(selskaper).length} enheter totalt)`);
     }
@@ -200,12 +220,16 @@ async function hent() {
 }
 
 try {
-  if (kommando === 'hent') { await hent(); logg(`\nFerdig. Kjør «npm run bygg${flagg('bare-okonomi', false) === true ? ' -- --bare-okonomi' : ''}» for å oppdatere nettsiden.`); }
+  if (kommando === 'hent') { await hent(); logg(`\nFerdig. Kjør «npm run bygg${flagg('bare-okonomi', false) === true ? ' -- --bare-okonomi' : flagg('bare-protokoller', false) === true ? ' -- --bare-protokoller' : ''}» for å oppdatere nettsiden.`); }
+  else if (kommando === 'bygg' && flagg('bare-protokoller', false) === true) {
+    const d = await oppdaterProtokoller();
+    logg(`Oppdaterte møteprotokollene i site/data/data.json: ${d.sakstreff.length} saker som nevner en virksomhet, ${d.indikatorer.filter((i) => i.protokoll).length} leverandørindikatorer koblet til protokollene`);
+  }
   else if (kommando === 'bygg' && flagg('bare-okonomi', false) === true) {
     const d = await oppdaterOkonomi();
     logg(`Oppdaterte økonomitallene i site/data/data.json for ${d.kommuner.filter((k) => k.okonomi).map((k) => k.navn).join(', ') || 'ingen kommuner'}`);
   } else if (kommando === 'bygg') {
     const d = await bygg({ demo: flagg('demo', false) === true });
     logg(`Bygget site/data/data.json${d.demo ? ' (DEMODATA)' : ''}: ${d.kommuner.length} kommune(r), ${d.folkevalgte.length} folkevalgte, ${d.kontrakter.length} kontrakter, ${d.saker.length} saker, ${d.indikatorer.length} indikatorer`);
-  } else { logg('Kommandoer: hent --kommune <nr> [--bare-okonomi], bygg [--demo] [--bare-okonomi]'); process.exitCode = 1; }
+  } else { logg('Kommandoer: hent --kommune <nr> [--bare-okonomi] [--bare-protokoller], bygg [--demo] [--bare-okonomi] [--bare-protokoller]'); process.exitCode = 1; }
 } catch (e) { console.error(`Feil: ${e.message}`); process.exitCode = 1; }

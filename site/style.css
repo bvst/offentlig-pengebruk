@@ -76,6 +76,12 @@ details.for { margin-top: .6rem; border-top: 1px solid var(--strek); padding-top
 details.for summary { cursor: pointer; font-weight: 600; color: var(--aksent); }
 details.for li { margin: .35rem 0; }
 .liten { color: var(--dempet); font-size: .85rem; }
+.protfunn { border-top: 1px solid var(--strek); margin-top: .7rem; padding-top: .6rem; }
+.protfunn h4 { margin: 0 0 .2rem; font-size: .76rem; text-transform: uppercase; letter-spacing: .05em; color: var(--dempet); }
+.protfunn li { margin: .45rem 0; }
+.protfunn .brikke { margin: 0 0 0 .3rem; }
+.protfunn details { margin-top: .5rem; }
+.protfunn summary { cursor: pointer; color: var(--aksent); }
 
 /* Forbindelser (nettverk) */
 :root { --n-person: #257de0; --n-kommunalt: #f47230; --n-leverandor: #00b894; --n-annet: #8a8f98; }
