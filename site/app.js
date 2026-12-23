@@ -60,16 +60,26 @@ function protokollFunn(i) {
     ${rest.length ? `<details><summary>${rel.length ? 'Andre saker' : 'Saker'} der virksomheten bare er omtalt (${rest.length})</summary><ul>${rest.map((s) => protokollSak(s, navn)).join('')}</ul></details>` : ''}
     <p class="liten">Maskinelt søk i ${f.antallLest} protokoller${f.fra ? ` siden ${dato(f.fra)}` : ''}. Saker der virksomheten ikke er nevnt ved navn, fanges ikke opp. <a href="#/moter">Alle funn fra møteprotokollene</a></p></div>`;
 }
+// Personen en indikator gjelder: navn slik det vises, og nøkkelen til noden i Forbindelser.
+const enkeltNavn = (n) => String(n).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
+function indikatorPerson(i) {
+  const navn = i.personId ? person(i.personId)?.navn
+    : i.personnavn ? data.kommunaleSelskaper.filter((x) => (i.selskapOrgnre ?? [i.selskapOrgnr]).includes(x.orgnr)).flatMap((x) => x.personer).find((p) => enkeltNavn(p.navn) === i.personnavn)?.navn : null;
+  return navn ? { navn, href: `#/forbindelser/${encodeURIComponent(nokkel(navn))}` } : null;
+}
 function indikatorKort(i) {
+  const ip = indikatorPerson(i);
+  const tittel = ip && i.tittel.startsWith(ip.navn) ? `<a href="${esc(ip.href)}" title="Se forbindelsene til ${esc(ip.navn)}">${esc(ip.navn)}</a>${esc(i.tittel.slice(ip.navn.length))}` : esc(i.tittel);
   const kontr = data.kontrakter.filter((k) => i.kontraktIder.includes(k.id));
   const lenker = [
+    ip ? `<a href="${esc(ip.href)}">Forbindelser for personen</a>` : '',
     i.personId ? `<a href="#/folkevalgt/${encodeURIComponent(i.personId)}">Alle roller for personen</a>` : '',
     i.selskapOrgnr ? `<a href="#/selskap/${esc(i.selskapOrgnr)}">Styrehistorikk for selskapet</a>` : '',
     ...(i.kilder ?? []).map((k) => (data.demo ? esc(k.tittel) : lenke(k.url, k.tittel))),
     i.type === 'ROLLE_HOS_LEVERANDOR' ? brreg(i.orgnr, 'Selskapet i Enhetsregisteret') : '',
   ].filter(Boolean).join(' · ');
   return `<li class="kort ${esc(i.alvor)}">
-    <h3><span class="brikke ${esc(i.alvor)}">${esc(ALVOR[i.type]?.[i.alvor] ?? i.alvor)}</span> ${esc(i.tittel)}</h3>
+    <h3><span class="brikke ${esc(i.alvor)}">${esc(ALVOR[i.type]?.[i.alvor] ?? i.alvor)}</span> ${tittel}</h3>
     <p>${esc(i.forklaring)}</p>
     <p class="spm">Spørsmål å stille: ${esc(i.sporsmaal)}</p>
     ${kontr.length ? `<ul>${kontr.map((k) => `<li>${lenke(k.url, k.tittel)} <span class="meta">(${dato(k.dato)}${k.verdi ? ', ' + kr(k.verdi) : ''})</span></li>`).join('')}</ul>` : ''}
@@ -272,7 +282,7 @@ function lagNett() {
     for (const e of p.eierskap ?? []) { foretak(e.orgnr); kant(id, 'o:' + e.orgnr, 'eier', e.identitet !== 'sterk'); }
   }
   for (const x of iKommune(data.kommunaleSelskaper)) for (const p of x.personer) {
-    if (/\d|^(representant|fratr|signatur|revisor|prokura|org\b)/i.test(p.navn)) continue; // rester fra kunngjøringstekst, ikke personnavn
+    if (/\d|^(representant|fratr|signatur|revisor|prokura|styre|daglig leder|org\b)/i.test(p.navn)) continue; // rester fra kunngjøringstekst, ikke personnavn
     const roller = [...new Set(p.perioder.filter((q) => q.rollekode !== 'VARA').map((q) => ROLLENAVN[q.rollekode] ?? q.rollekode))];
     if (!roller.length) continue;
     const id = nokkel(p.navn);
@@ -283,6 +293,7 @@ function lagNett() {
   for (const [orgnr, n] of leverandor) if (noder.has('o:' + orgnr)) kant('k', 'o:' + orgnr, `${n} kunngjort${n > 1 ? 'e' : ''} kontrakt${n > 1 ? 'er' : ''}`);
   // Foretak som en indikator peker på, skal alltid vises, også når bare én person er knyttet til dem.
   const flagget = new Set(iKommune(data.indikatorer).map((i) => i.orgnr).filter(Boolean));
+  const flaggetPerson = new Set(iKommune(data.indikatorer).map((i) => indikatorPerson(i)?.navn).filter(Boolean).map(nokkel));
   // Beskjær: behold bare noder som binder noe sammen (ellers blir bildet en liste over alle roller).
   let endret = true;
   const grad = () => { const g = new Map(); for (const e of kanter.values()) { g.set(e.a, (g.get(e.a) ?? 0) + 1); g.set(e.b, (g.get(e.b) ?? 0) + 1); } return g; };
@@ -291,7 +302,7 @@ function lagNett() {
     const g = grad();
     for (const n of [...noder.values()]) {
       const d = g.get(n.id) ?? 0;
-      const behold = n.type === 'kommune' || n.type === 'kommunalt' || d >= 2 || (n.orgnr && flagget.has(n.orgnr));
+      const behold = n.type === 'kommune' || n.type === 'kommunalt' || d >= 2 || (n.orgnr && flagget.has(n.orgnr)) || flaggetPerson.has(n.id);
       if (!behold) { noder.delete(n.id); for (const [key, e] of kanter) if (e.a === n.id || e.b === n.id) kanter.delete(key); endret = true; }
     }
   }
@@ -431,8 +442,10 @@ function settZoom(steg = 0) {
   const skala = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width; svg.style.setProperty('--ns', Math.min(skala, 3).toFixed(2)); svg.classList.toggle('naer', skala < 2);
   if (steg) { boks.scrollLeft = fx * boks.scrollWidth - boks.clientWidth / 2; boks.scrollTop = fy * boks.scrollHeight - boks.clientHeight / 2; }
 }
-visninger.forbindelser = () => {
+visninger.forbindelser = (valgt) => {
   nett = lagNett();
+  // Lenker fra indikatorene peker rett på én person. Adressen ryddes etterpå, så senere valg i visningen ikke overstyres.
+  if (valgt) { if (nett.nb.has(valgt)) { st.node = valgt; st.modus = 'fokus'; } history.replaceState(null, '', '#/forbindelser'); }
   if (!nett.synlige.length) return `<h1>Forbindelser</h1>${tom('Ingen forbindelser binder flere personer eller virksomheter sammen i denne kommunen.')}`;
   if (!nett.nb.has(st.node)) st.node = [...nett.synlige].sort((a, b) => (b.type === 'folkevalgt') - (a.type === 'folkevalgt') || nett.grad(b.id) - nett.grad(a.id) || etterNavn(a, b))[0].id;
   const fokus = st.modus !== 'alle';
